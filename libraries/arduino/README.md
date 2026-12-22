@@ -8,4 +8,4 @@ View Releases for zip download that can be installed through the Arduino IDE.
 
 # License
 
-All assets are under the [GNU GENERAL PUBLIC LICENSE](LICENSE) and in the public domain unless otherwise noted.
+Released under the [MIT License](LICENSE).

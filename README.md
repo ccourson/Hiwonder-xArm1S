@@ -1,32 +1,81 @@
-﻿# xArmServoController
+# Hiwonder xArm1S
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Servo controller libraries for `Lewan-Soul`/`Lobot`/`Hiwonder` xArm and LeArm 6-DOF robotic arm.
+**Open-source robotics development toolkit**
 
-* [xArm is available here on Amazon.com](https://www.amazon.com/LewanSoul-Programmable-Feedback-Parameter-Programming/dp/B0793PFGCY).
-* [LeArm is available here on Amazon.com](https://www.amazon.com/LewanSoul-Programmable-Feedback-Parameter-Programming/dp/B074T6DPKX)
+Libraries, applications, tools and documentation for programming and controlling the Hiwonder xArm1S robotic arm.
 
-Join the [LewanSoul-xArm Enthusiast group on Facebook](https://www.facebook.com/groups/xarm6dof).
-
-## Table of Content
-
-* [TTL Serial Control](#ttl-serial-control)
-* [Arduino](https://github.com/ccourson/xArmServoController/tree/master/Arduino)
-* [Python (Linux/MacOS/Windows)](https://github.com/ccourson/xArmServoController/tree/master/Python)
-* [License](#license)
-
-## TTL Serial Control
-
-The control board mounted on the base of the xArm has a 4-pin connector which provides a signal path and power to an external host controller.
+Originally developed as **xArmServoController**, this project also contains implementations for earlier LewanSoul and Lobot xArm and LeArm robotic arms. Compatibility varies by model and communication interface.
 
 ![xArm 6-DOF Robotic Arm](https://i.imgur.com/tG3Fw9u.jpg)
 
-| Pin | Description
-|-----|------------
-| GND | Power and signal ground.
-| TX  | Serial TTL signal from xArm to host controller. Mark = 5VDC, Space = 0VDC.
-| RX  | - Serial TTL signal from host controller to xArm. Mark = 5VDC, Space = 0VDC.
-| 5V  | 5 Volts DC power for eternal host controller. Current rating is not yet known. In most circumstances this is left unconnected.<br>`Warning: Do not connect to an external power source. Doing so will cause the xArm to beep loudly and may damage the control board.`
+## Getting Started
+
+Choose an implementation based on your development environment.
+
+| Implementation | Description |
+| --- | --- |
+| [Arduino](libraries/arduino/) | Embedded robot control using TTL serial communication. |
+| [Python](libraries/python/) | Robot control using Python and USB HID. |
+| [Visual Basic](libraries/visual-basic/) | Example robot control using a USB-to-TTL serial adapter. |
+| [Ubuntu Development Tools](tools/xarm-dev/) | Python development environment and USB device configuration. |
+
+## Documentation
+
+- [Hardware and Connectivity](docs/hardware.md)
+- [Python API and Examples](libraries/python/README.md)
+- [HIDAPI Notes](libraries/python/HIDAPI.md)
+- [Arduino Documentation](libraries/arduino/README.md)
+- [Visual Basic Example](libraries/visual-basic/README.md)
+- [Ubuntu Development Environment](tools/xarm-dev/README.md)
+- [Release History](CHANGELOG.md)
+
+## Project Roadmap
+
+The project is evolving into a multi-platform robotics development toolkit with an emphasis on accessibility, experimentation and education.
+
+| Planned Component | Description |
+| --- | --- |
+| JavaScript SDK | Browser-based robot communication using WebHID and WebSerial. |
+| xArm Studio | Visual robot control, pose management and motion sequencing. |
+| API Workbench | Interactive commands and communication protocol inspection. |
+| Forth Integration | Robot programming using the Chris Forth environment. |
+| Simulator | Robot programming and experimentation without physical hardware. |
+| Protocol Documentation | Language-independent documentation of robot communication. |
+
+Browser applications are intended to operate without a dedicated backend server where supported by the browser and hardware.
+
+## Related Projects
+
+- [Chris Forth](https://github.com/ccourson/chris-forth) — An interactive Forth programming environment.
+- [ChrisBot Labs](https://chrisbot.com/) — Experimental software, robotics and educational projects.
+
+## Community
+
+Join the [LewanSoul-xArm Enthusiast group on Facebook](https://www.facebook.com/groups/xarm6dof).
+
+Questions, contributions, compatibility reports and suggestions are welcome through GitHub Issues and Pull Requests.
+
+## Project History
+
+This repository consolidates the following projects:
+
+- [xArmServoController](https://github.com/ccourson/xArmServoController) — Original project repository.
+- [xarm-dev](https://github.com/ccourson/xarm-dev) — Ubuntu development environment, now incorporated under `tools/xarm-dev/`.
+
+Original Git history has been preserved.
 
 ## License
 
-[MIT Open Source Initiative](https://opensource.org/licenses/MIT)
+This project is released under the [MIT License](LICENSE).
+
+Individual implementations and tools include their own
+license files to support independent distribution.
+
+Previously released versions remain subject to their
+original licensing terms.
+
+Copyright (c) 2021 Chris Courson
+
+This is an independent open-source project and is not
+an official Hiwonder software product.
