@@ -16,7 +16,7 @@ setup(
     long_description=readme,
     author='Chris Courson',
     author_email='chris@chrisbot.com',
-    url='https://github.com/ccourson/xArmServoController/tree/master/PC/Python/xarm',
+    url='https://github.com/ccourson/Hiwonder-xArm1S',
     license=license,
     packages=find_packages(exclude=('tests', 'docs', 'old')),
     install_requires=['pywinusb']
