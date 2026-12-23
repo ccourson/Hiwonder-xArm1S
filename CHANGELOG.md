@@ -37,6 +37,11 @@ cat > CHANGELOG.md <<'EOF'
 - Hardware and connectivity documentation.
 - Project development roadmap.
 - Ubuntu development tools imported from xarm-dev.
+- Automated Python regression testing using GitHub Actions.
+- Modern Python build configuration using pyproject.toml.
+- Automated package installation and dependency verification.
+- Platform-specific Python installation instructions.
+- Linux USB and raw HID permission guidance.
 
 ### Changed
 
@@ -48,6 +53,18 @@ cat > CHANGELOG.md <<'EOF'
   under the MIT License.
 - Added individual license files for independently
   distributed components.
+- Replaced obsolete Python dependencies with HIDAPI and PySerial.
+- Synchronized Python runtime and distribution version numbers.
+- Separated physical hardware examples from automated regression tests.
+- Modernized the Python Makefile while retaining make init.
+- Updated Python installation instructions to use virtual environments.
+- Clarified hardware compatibility limitations and servo safety considerations.
+
+### Testing
+- Verified clean editable installation on Debian Linux using Python 3.11.
+- Verified HIDAPI and PySerial imports.
+- Verified dependency integrity using pip check.
+- All 19 Python regression tests passed.
 
 ### Compatibility
 

@@ -1,69 +1,332 @@
-# xarm
+# xarm — Python Library
 
-## Table of Content
-* [Description](#description)
-* [Software Dependencies](#software-dependencies)
-* [License](#license)
-* [Installation (Linux, MacOS and Raspberry Pi)](#Installation-(Linux,-MacOS-and-Raspberry-Pi))
-* [Installation (Windows)](#installation-(windows))
-* [Methods and examples](#methods-and-examples)
-    * [*class* Servo](#servo)
-    * [*class* Controller](#controller)
-    * [setPosition](#setposition)
-    * [getPosition](#getposition)
-    * [servoOff](#servooff)
-    * [getBatteryVoltage](#getbatteryvoltage)
-* [Things left To-Do](#to-do)
+A Python library for communicating with Hiwonder xArm1S
+and LeArm robotic arms and compatible controllers.
 
-___
+Part of the [Hiwonder-xArm1S](../../README.md)
+robotics development toolkit.
+
+## Table of Contents
+
+- [Description](#description)
+- [Software Dependencies](#software-dependencies)
+- [Installation](#installation)
+  - [Linux, Ubuntu, Debian and Raspberry Pi](#linux-ubuntu-debian-and-raspberry-pi)
+  - [Chromebook](#chromebook)
+  - [macOS](#macos)
+  - [Windows](#windows)
+- [USB Permissions on Linux](#usb-permissions-on-linux)
+- [Automated Tests](#automated-tests)
+- [Hardware Examples](#hardware-examples)
+- [Troubleshooting](#troubleshooting)
+- [Methods and examples](#methods-and-examples)
+  - [Connecting to the xArm](#connecting-to-the-xarm)
+  - [Servo](#servo)
+  - [Controller](#controller)
+  - [setPosition](#setposition)
+  - [getPosition](#getposition)
+  - [servoOff](#servooff)
+  - [getBatteryVoltage](#getbatteryvoltage)
+- [License](#license)
+
 ## Description
 
-A [Python module](https://pypi.org/project/xarm/) for controlling the Lewan-Soul, Lobot, HiWonder xArm and LeArm. Works on Linux, MacOS and Windows.
+The xarm Python library provides an interface for controlling
+compatible LewanSoul, Lobot and Hiwonder robotic arm controllers.
+
+Features include:
+
+- USB HID communication.
+- Serial communication using Windows COM ports.
+- Multiple USB controllers identified by serial number.
+- Individual and coordinated servo movement.
+- Servo position and angle reporting.
+- Battery voltage monitoring.
+- Communication debugging.
+
+The primary target is the Hiwonder xArm1S.
+
+The library supports both the xArm1S and LeArm robotic arms.
+
+LeArm implements a subset of the xArm1S command set.
+For example, LeArm does not provide servo position feedback.
+
+Applications should account for the capabilities and servo
+position ranges of the connected robot model.
+
+Do not assume that xArm motion commands are safe for other
+robot models.
 
 ## Software Dependencies
 
-* [Python](http://python.org/)
-* [PIP](https://pypi.org/project/pip/)
-* [cython-hidapi](https://github.com/trezor/cython-hidapi)
+| Dependency | Purpose |
+| --- | --- |
+| [Python 3](https://www.python.org/) | Runtime |
+| [pip](https://pypi.org/project/pip/) | Package installation |
+| [HIDAPI](https://pypi.org/project/hidapi/) | USB HID communication |
+| [PySerial](https://pypi.org/project/pyserial/) | Serial communication |
 
-## License
+Python dependencies are installed automatically when
+installing the local package.
 
-[MIT Open Source Initiative](https://opensource.org/licenses/MIT)
+Python 3.11 installation and automated regression tests
+have been verified on Debian Linux.
 
-## Installation (Linux, MacOS and Raspberry Pi)
+Hardware compatibility is separate from software
+installation compatibility.
 
-    $ sudo apt-get install python-dev libusb-1.0-0-dev libudev-dev
-    $ sudo pip install --upgrade setuptools
-    $ sudo pip install hidapi
-    $ sudo pip install xarm
+## Installation
 
-To enable the xArm/LeArm USB interface it is necessary to add udev rules.
+These instructions install the development version from
+this repository.
 
-* Debian Linux:
+The existing [PyPI distribution](https://pypi.org/project/xarm/)
+may contain an older implementation.
 
-        $ sudo nano /usr/lib/udev/rules.d/99-xarm.rules
+Clone the repository:
 
-* Raspbian (RPi) Linux:
+```bash
+git clone https://github.com/ccourson/Hiwonder-xArm1S.git
+cd Hiwonder-xArm1S/libraries/python
+```
 
-        $ sudo nano /etc/udev/rules.d/99-xarm.rules
+Select the appropriate instructions for your operating system.
 
-Copy this line into the file and then save and exit:
+### Linux, Ubuntu, Debian and Raspberry Pi
 
-    SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5750", MODE="0660", GROUP="plugdev"
+Install the system prerequisites:
 
-If after adding the udev rules you get an OSError using the open statement, perform one of the following:
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-pip
+```
 
-1. Reload rules from terminal.
+Create and activate a virtual environment:
 
-        $ sudo udevadm control --reload-rules && udevadm trigger
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-1. Restart the comuter.
+Install the local library:
 
-## Installation (Windows)
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
 
-    > pip install --upgrade setuptools
-    > pip install hidapi
-    > pip install xarm
+If HIDAPI needs to be compiled from source, additional
+system development packages may be required:
+
+```bash
+sudo apt install build-essential python3-dev libusb-1.0-0-dev libudev-dev
+```
+
+Avoid installing Python packages globally with sudo pip.
+
+### Chromebook
+
+Enable the Linux development environment in ChromeOS
+and follow the Debian installation instructions above.
+
+Python runs inside the Linux container.
+
+USB hardware access depends on ChromeOS device sharing
+and whether the device can be passed through to Linux.
+
+Successful Python installation does not guarantee that
+the robot will be accessible from the container.
+
+### macOS
+
+Install Python 3 using a supported Python distribution.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+Linux udev rules do not apply to macOS.
+
+USB HID communication on macOS requires separate hardware
+verification.
+
+### Windows
+
+From PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.venv/Scripts/Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+If PowerShell prevents activation, use the virtual
+environment's Python executable directly:
+
+```powershell
+.venv/Scripts/python.exe -m pip install -e .
+```
+
+USB HID devices do not necessarily appear as COM ports.
+
+COM ports are used for supported serial connections.
+
+## USB Permissions on Linux
+
+Linux may require additional permissions to access
+the USB controller without running Python as root.
+
+The existing xArm controller implementation uses:
+
+| Property | Value |
+| --- | --- |
+| USB Vendor ID | 0483 |
+| USB Product ID | 5750 |
+
+Check that the plugdev group exists:
+
+```bash
+getent group plugdev
+```
+
+If it does not exist, create it:
+
+```bash
+sudo groupadd plugdev
+```
+
+Create a local udev rule:
+
+```bash
+sudo nano /etc/udev/rules.d/99-xarm.rules
+```
+
+Add the following rules:
+
+```text
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5750", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5750", MODE="0660", GROUP="plugdev"
+```
+
+Add your user to the group:
+
+```bash
+sudo usermod -aG plugdev "$USER"
+```
+
+Reload the rules:
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+Disconnect and reconnect the robot.
+
+Log out and log back in if group membership has changed.
+
+The appropriate device permissions depend on the HIDAPI
+backend and operating environment. These rules do not
+override ChromeOS USB passthrough restrictions.
+
+The optional [xarm-dev utility](../../tools/xarm-dev/)
+provides development environment setup for Debian-based
+Linux systems.
+
+## Automated Tests
+
+The regression tests use simulated USB and serial devices.
+No physical robot is required.
+
+From the Python library directory:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Alternatively, on systems with make installed:
+
+```bash
+make test
+```
+
+Automated tests are also executed using GitHub Actions.
+
+## Hardware Examples
+
+The examples directory contains programs that communicate
+with physical hardware.
+
+| Example | Purpose |
+| --- | --- |
+| examples/battery_voltage.py | Read battery voltage |
+| examples/raw_hid.py | Demonstrate low-level HID communication |
+| examples/battery_voltage_legacy.py | Historical battery example |
+
+With a compatible robot connected and the virtual
+environment active:
+
+```bash
+python examples/battery_voltage.py
+```
+
+Begin with read-only operations before attempting motion.
+
+Keep the robot clear of people and obstacles before
+executing movement commands.
+
+Disabling servo torque may allow the arm to fall under
+its own weight.
+
+## Troubleshooting
+
+Verify the installed dependencies:
+
+```bash
+python -m pip check
+```
+
+Verify that the expected library is being imported:
+
+```bash
+python -c "import xarm; print(xarm.__file__)"
+```
+
+Verify the communication dependencies:
+
+```bash
+python -c "import hid, serial; print('Imports OK')"
+```
+
+If USB communication fails:
+
+- Verify that the robot is powered and connected.
+- Verify that the USB cable supports data.
+- Check device permissions on Linux.
+- Check ChromeOS USB sharing when using a Chromebook.
+- Check that the controller uses the expected USB IDs.
+- Enable controller debugging.
+
+```python
+import xarm
+
+arm = xarm.Controller('USB', debug=True)
+print(arm.getBatteryVoltage())
+```
+
+A missing or invalid battery voltage response returns None.
+
+A successful import does not guarantee successful hardware
+communication.
+
+See the [hardware documentation](../../docs/hardware.md)
+for additional connectivity information.
+
+---
 
 ## Methods and examples
 
@@ -108,7 +371,7 @@ Output:
 >Battery voltage of arm1 in volts: 7.677\
 >Battery voltage of arm2 in volts: 7.662
 
-In the same way, the Controller can connect to one or more serailly connected xArms.
+In the same way, the Controller can connect to one or more serially connected xArms.
 
 ### Classes and Methods
 
@@ -124,11 +387,11 @@ Properties include:
 <li>angle - Angle of servo in degrees (-125.0 to 125.0 in 0.25 degree integral).</li>
 </ul>
 
-The <em>position</em> paramter may be specified with an <em>int</em> value between 0 and 1000. When set to a <em>float</em> value between -125.0 to 125.0, the <em>angle</em> value is set in degrees and rounded to a 0.25 degree integral. There are 4 servo units per degree of angle.
+The <em>position</em> parameter may be specified with an <em>int</em> value between 0 and 1000. When set to a <em>float</em> value between -125.0 to 125.0, the <em>angle</em> value is set in degrees and rounded to a 0.25 degree integral. There are 4 servo units per degree of angle.
 
 >Note: In Python, an <em>int</em> value does not have a decimal point (500). A <em>float</em> value has a decimal point (0.0).
 
-Setting position will also set the corresponding angle and visa-versa. If <em>position</em> is not specified, it will default to '500' and <em>angle</em> will be set to '0.0'.
+Setting position will also set the corresponding angle and vice versa. If <em>position</em> is not specified, it will default to '500' and <em>angle</em> will be set to '0.0'.
 
 ```py
 import xarm
@@ -153,7 +416,7 @@ Output:
 <dl><dd>
 Returns a <i>Controller</i> object. The Controller class connects Python to the xArm. The port to connect to the xArm through is determined by <i>com_port</i> which can be a serial port (<code>COM5</code>) or USB port (<code>USB</code>). Multiple xArms may be connected. If more than one xArm is attached by USB, each can be identified by appending the serial number to 'USB' (<code>USB497223563535</code>). 
 
-Optionally, when <i>debug</i> is <code>True</code>, communication diganostic information will be printed to the terminal.
+Optionally, when <i>debug</i> is <code>True</code>, communication diagnostic information will be printed to the terminal.
 
 ```py
 # attach to xArm connected to USB
@@ -171,18 +434,18 @@ arm5 = xarm.Controller('COM7', debug=True)  # named argument
 <a id="setposition"></a>
 **setPosition**(*servos*__[__, *position=None*, *duration=1000*, *wait=False*__]__)
 <dl><dd>
-Moves one or more <em>servos</em> to a specified <em>position</em> over a <em>duration</em> and optionallly <em>wait</em>s during the duration.
+Moves one or more <em>servos</em> to a specified <em>position</em> over a <em>duration</em> and optionally <em>wait</em>s during the duration.
 
 When <em>servos</em> is an <em>int</em> value, it represents a servo ID and the <em>position</em> parameter is required.
 
-The <em>position</em> paramter may be an <em>int</em> to indicate a unit position (0 to 1000) or a <em>float</em> to indicate an angle in degrees (-125.0 to 125.0).
+The <em>position</em> parameter may be an <em>int</em> to indicate a unit position (0 to 1000) or a <em>float</em> to indicate an angle in degrees (-125.0 to 125.0).
 
 ```py
 # Set servo ID 1 to position 500.
-setPosition(1, 500)
+arm.setPosition(1, 500)
 ```
 
-When <em>servos</em> is a <em>Servo</em> object, the <em>position</em> parameter is ignored.The Servo parameter holds the position and angle.
+When <em>servos</em> is a <em>Servo</em> object, the <em>position</em> parameter is ignored. The Servo parameter holds the position and angle.
 
 When <em>servos</em> is a <em>list</em>, it may contain <em>Servo</em> objects or servo ID and position pairs and the <em>position</em> parameter is ignored.
 
@@ -203,7 +466,7 @@ arm.setPosition(1, 300, wait=True)
 # rate of 2 seconds
 arm.setPosition(2, 700, 2000, True)
 
-# sets servo1 to 45 degrees and waits the default 1 second
+# sets servo 3 to 45 degrees and waits the default 1 second
 # before returning
 arm.setPosition(3, 45.0, wait=True) 
 
@@ -211,7 +474,7 @@ arm.setPosition(3, 45.0, wait=True)
 # the next method before completing movement
 arm.setPosition(servo2) 
 
-# sets servos 1-3 as defined and continues without waiting
+# sets servos 1 and 3 as defined and continues without waiting
 arm.setPosition([servo1, servo3])
 
 # sets servos 1 to unit position 200 and servo 2 to 90 degrees
@@ -253,8 +516,8 @@ position = arm.getPosition(3, True)
 print('Servo 3 position (degrees):', position)
 
 # Gets the position of servo 2 as defined above
-# It is not necessary to set the degreees parameter
-# because the Servo object performes that conversion
+# It is not necessary to set the degrees parameter
+# because the Servo object performs that conversion
 position = arm.getPosition([servo1, servo2, servo3])
 print('Servo 1 position (degrees):', servo1.angle)
 print('Servo 2 position (degrees):', servo2.angle)
@@ -265,7 +528,7 @@ print('Servo 3 position (degrees):', servo3.angle)
 <a id="servooff"></a>
 **servoOff**(__[__*servos=None*__]__)
 <dl><dd>
-Turns off motor of one or more servos. If <em>servos</em> paramter is not specified, will turn off all servo motors.
+Turns off motor of one or more servos. If <em>servos</em> parameter is not specified, will turn off all servo motors.
 
 ```py
 import xarm
@@ -279,7 +542,7 @@ servo6 = xarm.Servo(6)
 # Turns off servo motor 1
 arm.servoOff(1)
 
-# Turns off servo motor 1
+# Turns off servo motor 2
 arm.servoOff(servo2)
 
 # Turns off servo motors 3 and 4
@@ -293,7 +556,7 @@ arm.servoOff([servo5, servo6])
 <a id="getbatteryvoltage"></a>
 **getBatteryVoltage**()
 <dl><dd>
-Returns battery or power supply voltage on volts.
+Returns battery or power supply voltage in volts, or None if a valid response is not received.
 
 ```py
 import xarm
@@ -304,3 +567,13 @@ battery_voltage = arm.getBatteryVoltage()
 print('Battery voltage (volts):', battery_voltage)
 ```
 </dd></dl>
+
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+Copyright (c) 2021 Chris Courson.
+
+This is an independent open-source project and is not
+an official Hiwonder software product.

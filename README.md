@@ -4,9 +4,9 @@
 
 **Open-source robotics development toolkit**
 
-Libraries, applications, tools and documentation for programming and controlling the Hiwonder xArm1S robotic arm.
+Libraries, applications, tools and documentation for programming and controlling the Hiwonder xArm1S and LeArm robotic arms.
 
-Originally developed as **xArmServoController**, this project also contains implementations for earlier LewanSoul and Lobot xArm and LeArm robotic arms. Compatibility varies by model and communication interface.
+Originally developed as **xArmServoController**, this project also supports earlier LewanSoul and Lobot controllers. The xArm1S and LeArm share a common communication protocol, with LeArm implementing a subset of the xArm1S command set. Available capabilities vary by robot model and communication interface.
 
 ![xArm 6-DOF Robotic Arm](https://i.imgur.com/tG3Fw9u.jpg)
 
@@ -17,7 +17,7 @@ Choose an implementation based on your development environment.
 | Implementation | Description |
 | --- | --- |
 | [Arduino](libraries/arduino/) | Embedded robot control using TTL serial communication. |
-| [Python](libraries/python/) | Robot control using Python and USB HID. |
+| [Python](libraries/python/) | Robot control using Python, USB HID and serial communication. |
 | [Visual Basic](libraries/visual-basic/) | Example robot control using a USB-to-TTL serial adapter. |
 | [Ubuntu Development Tools](tools/xarm-dev/) | Python development environment and USB device configuration. |
 

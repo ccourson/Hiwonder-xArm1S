@@ -1,3 +1,21 @@
 env/
 __pycache__/
 .vscode/
+# Python virtual environments
+.venv/
+venv/
+
+# Python bytecode
+*.py[cod]
+
+# Python packaging and build artifacts
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Python testing artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/

@@ -1,2 +1,1 @@
-pywinusb>=0.4.2
-pytest>=6.2.2
+-e .
