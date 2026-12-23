@@ -2,6 +2,9 @@ cat > CHANGELOG.md <<'EOF'
 # Changelog
 
 ## [Unreleased]
+
+- Experimental browser-based robot communication using WebHID.
+
 ### Fixed
 
 - Preserve complete USB serial numbers when selecting
@@ -19,6 +22,12 @@ cat > CHANGELOG.md <<'EOF'
 
 - Added hardware-independent Python regression tests
   using simulated USB HID and serial responses.
+- Verified native WebHID communication with physical xArm1S
+  and LeArm controllers on ChromeOS.
+- Successfully transmitted battery voltage requests and
+  decoded responses from both robot models.
+- Confirmed that unused HID report bytes may contain nonzero
+  data and must be excluded from protocol parsing.
 
 ### Acknowledgments
 

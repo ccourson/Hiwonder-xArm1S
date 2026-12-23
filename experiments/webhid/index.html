@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>xArm WebHID Test</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            color-scheme: dark;
+            background: #101820;
+            color: #e2e8f0;
+        }
+        button {
+            padding: 12px 20px;
+            border: 0;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+        pre {
+            padding: 20px;
+            background: #080d13;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            color: #86efac;
+        }
+    </style>
+</head>
+<body>
+    <h1>xArm WebHID Test</h1>
+    <p>xArm1S / LeArm hardware discovery</p>
+
+    <button id="connect">Select Controller</button>
+    <button id="list">List Authorized Devices</button>
+    <button id="battery">Read Battery Voltage</button>
+
+    <pre id="output"></pre>
+
+    <script>
+        const output = document.querySelector("#output");
+
+        function log(message) {
+            output.textContent += message + "\n";
+        }
+
+        function describe(device) {
+            return {
+                productName: device.productName,
+                vendorId: "0x" + device.vendorId.toString(16),
+                productId: "0x" + device.productId.toString(16),
+                opened: device.opened,
+                collections: device.collections
+            };
+        }
+
+        log("Secure context: " + window.isSecureContext);
+        log("WebHID available: " + ("hid" in navigator));
+
+        document.querySelector("#connect").onclick = async () => {
+            try {
+                const devices = await navigator.hid.requestDevice({
+                    filters: [{
+                        vendorId: 0x0483,
+                        productId: 0x5750
+                    }]
+                });
+
+                log("Selected devices: " + devices.length);
+
+                for (const device of devices) {
+                    log(JSON.stringify(describe(device), null, 2));
+
+                    try {
+                        await device.open();
+                        log("Device opened successfully.");
+                        await device.close();
+                        log("Device closed successfully.");
+                    } catch (error) {
+                        log("Device access failed: " + error.message);
+                    }
+                }
+            } catch (error) {
+                log(error.name + ": " + error.message);
+            }
+        };
+
+        document.querySelector("#list").onclick = async () => {
+            try {
+                const devices = await navigator.hid.getDevices();
+
+                log("Authorized devices: " + devices.length);
+
+                for (const device of devices) {
+                    log(JSON.stringify(describe(device), null, 2));
+                }
+            } catch (error) {
+                log(error.name + ": " + error.message);
+            }
+        };
+
+	document.querySelector("#battery").onclick = async () => {
+            let device;
+            let listener;
+            let timer;
+
+            const hex = bytes =>
+                Array.from(bytes, b =>
+                    b.toString(16).padStart(2, "0").toUpperCase()
+                ).join(" ");
+
+            try {
+                const devices = await navigator.hid.requestDevice({
+                    filters: [{
+                        vendorId: 0x0483,
+                        productId: 0x5750
+                    }]
+                });
+
+                if (devices.length === 0) {
+                    log("No device selected.");
+                    return;
+                }
+
+                device = devices[0];
+
+                await device.open();
+                log("Device opened.");
+
+                const report = new Uint8Array(64);
+                report.set([0x55, 0x55, 0x02, 0x0F]);
+
+                const response = new Promise((resolve, reject) => {
+                    listener = event => {
+                        const bytes = new Uint8Array(
+                            event.data.buffer,
+                            event.data.byteOffset,
+                            event.data.byteLength
+                        );
+
+                        log("RX report ID: " + event.reportId);
+                        log("RX: " + hex(bytes));
+
+                        if (
+                            bytes.length >= 6 &&
+                            bytes[0] === 0x55 &&
+                            bytes[1] === 0x55 &&
+                            bytes[2] === 0x04 &&
+                            bytes[3] === 0x0F
+                        ) {
+                            resolve(bytes[4] | (bytes[5] << 8));
+                        }
+                    };
+
+                    device.addEventListener("inputreport", listener);
+
+                    timer = setTimeout(() => {
+                        reject(new Error("Response timeout"));
+                    }, 3000);
+                });
+
+                log("TX report ID: 0");
+                log("TX: " + hex(report));
+
+                // Wait for both transmission and response.
+                const [, millivolts] = await Promise.all([
+                    device.sendReport(0, report),
+                    response
+                ]);
+
+                log("Battery voltage: " +
+                    (millivolts / 1000).toFixed(3) + " V");
+
+            } catch (error) {
+                log(error.name + ": " + error.message);
+            } finally {
+                clearTimeout(timer);
+
+                if (device && listener) {
+                    device.removeEventListener("inputreport", listener);
+                }
+
+                if (device && device.opened) {
+                    await device.close();
+                    log("Device closed.");
+                }
+            }
+        };
+    </script>
+</body>
+</html>
