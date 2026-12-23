@@ -2,6 +2,34 @@ cat > CHANGELOG.md <<'EOF'
 # Changelog
 
 ## [Unreleased]
+### Fixed
+
+- Preserve complete USB serial numbers when selecting
+  a specific robot (issue #9).
+- Prevent index errors when USB or serial responses
+  are empty or incomplete (issue #5).
+- Validate protocol headers and payload lengths.
+- Validate servo response counts and IDs.
+- Match returned servo positions by ID rather than
+  assuming response order.
+- Handle invalid battery voltage responses gracefully.
+- Remove mutable default argument from Controller._send.
+
+### Testing
+
+- Added hardware-independent Python regression tests
+  using simulated USB HID and serial responses.
+
+### Acknowledgments
+
+- vamsikracha and jonathanrandall for reporting
+  the USB serial number parsing defect.
+- abkeble and the issue #5 participants for reporting
+  servo response and compatibility problems.
+- nathan-zeke for identifying incomplete USB response
+  handling in pull request #13.
+- eric-rosen for investigating LeArm compatibility
+  in pull request #14.
 
 ### Added
 

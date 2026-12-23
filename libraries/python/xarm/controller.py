@@ -18,7 +18,7 @@ class Controller:
         elif com_port.startswith('USB'):
             import hid
             self._device = hid.device()
-            serial_number = com_port.strip('USB')
+            serial_number = com_port[3:]
             if serial_number:
                 self._device.open(0x0483, 0x5750, serial_number)
             else:
@@ -90,15 +90,41 @@ class Controller:
 
         data = self._recv(self.CMD_GET_SERVO_POSITION)
 
-        if data != None:
-            if isinstance(servos, list):
-                for i in range(data[0]):
-                    servos[i].position = data[i*3+3] * 256 + data[i*3+2]
-            else:
-                position = data[3] * 256 + data[2]
-                return Util._position_to_angle(position) if degrees else position
+        requested = (
+            [servo.servo_id for servo in servos]
+            if isinstance(servos, list)
+            else [servos.servo_id if isinstance(servos, Servo) else servos]
+        )
+
+        if data is None or len(data) < 1:
+            raise Exception("Function 'getPosition' recv error.")
+
+        count = data[0]
+
+        if count != len(requested) or len(data) != 1 + count * 3:
+            raise Exception("Function 'getPosition' invalid response.")
+
+        positions = {}
+
+        for i in range(count):
+            offset = 1 + i * 3
+            servo_id = data[offset]
+            position = data[offset + 1] | (data[offset + 2] << 8)
+
+            if servo_id in positions or not 0 <= position <= 1000:
+                raise Exception("Function 'getPosition' invalid response.")
+
+            positions[servo_id] = position
+
+        if set(positions) != set(requested):
+            raise Exception("Function 'getPosition' unexpected servo ID.")
+
+        if isinstance(servos, list):
+            for servo in servos:
+                servo.position = positions[servo.servo_id]
         else:
-            raise Exception('Function \'getPosition\' recv error.')
+            position = positions[requested[0]]
+            return Util._position_to_angle(position) if degrees else position
 
     def servoOff(self, servos=None):
         data = bytearray([1])
@@ -125,12 +151,13 @@ class Controller:
         self._send(self.CMD_GET_BATTERY_VOLTAGE)
         
         data = self._recv(self.CMD_GET_BATTERY_VOLTAGE)
-        if data != None:
+        if data is not None and len(data) == 2:
             return (data[1] * 256 + data[0]) / 1000.0
-        else:
-            return None
+        return None
 
-    def _send(self, cmd, data = []):
+    def _send(self, cmd, data=None):
+        if data is None:
+            data = []
         if self.debug:
             print('Send Data (' + str(len(data)) + '): ' + ' '.join('{:02x}'.format(x) for x in data))
 
@@ -154,30 +181,45 @@ class Controller:
 
     def _recv(self, cmd):
         if self._is_serial:
-            data = self._device.read(4)
-
-            if self.debug:
-                print('Recv Data: ' + ' '.join('{:02x}'.format(x) for x in data), end=" ")
-
-            if data[0] == self.SIGNATURE and data[1] == self.SIGNATURE and data[3] == cmd:
-                length = data[2]
-                data = self._device.read(length)
-
-                if self.debug:
-                    print(' '.join('{:02x}'.format(x) for x in data))
-            
-                return data
-            else:
-                return None
-        else:  # Is USB
+            header = self._device.read(4)
+        else:
             self._input_report = self._device.read(64, 50)
-            if self._input_report[0] == self.SIGNATURE and self._input_report[1] == self.SIGNATURE and self._input_report[3] == cmd:
-                length = self._input_report[2]
-                data = self._input_report[4:4 + length]
-                if self.debug:
-                    print('Recv Data: ' + ' '.join('{:02x}'.format(x) for x in data))
-                return data
+            header = self._input_report[:4]
+
+        if len(header) != 4:
+            if self.debug:
+                print("Receive error: incomplete header.")
             return None
+
+        if (
+            header[0] != self.SIGNATURE
+            or header[1] != self.SIGNATURE
+            or header[3] != cmd
+            or header[2] < 2
+        ):
+            if self.debug:
+                print("Receive error: invalid header.")
+            return None
+
+        payload_length = header[2] - 2
+
+        if self._is_serial:
+            data = self._device.read(payload_length)
+        else:
+            data = self._input_report[4:4 + payload_length]
+
+        if len(data) != payload_length:
+            if self.debug:
+                print("Receive error: incomplete payload.")
+            return None
+
+        if self.debug:
+            print(
+                "Recv Data: "
+                + " ".join("{:02x}".format(x) for x in data)
+            )
+
+        return data
 
     def usb_event_handler(self, data, event_type):
         self._input_report = data
