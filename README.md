@@ -1,5 +1,6 @@
 # Hiwonder xArm1S
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python Tests](https://github.com/ccourson/Hiwonder-xArm1S/actions/workflows/python-tests.yml/badge.svg?branch=dev)](https://github.com/ccourson/Hiwonder-xArm1S/actions/workflows/python-tests.yml)
 
 **Open-source robotics development toolkit**
 
