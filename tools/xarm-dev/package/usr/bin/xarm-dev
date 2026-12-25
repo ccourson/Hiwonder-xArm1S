@@ -180,7 +180,7 @@ doctor() {
         echo "[INFO] Current user does not belong to dialout"
     fi
 
-    if [[ -f /usr/lib/udev/rules.d/99-xarm-dev.rules ]]; then
+    if [[ -f /usr/lib/udev/rules.d/70-xarm-dev.rules ]]; then
         echo "[ OK ] xarm-dev udev rules installed"
     else
         echo "[WARN] xarm-dev udev rules not found"

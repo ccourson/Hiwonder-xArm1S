@@ -17,10 +17,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -45,7 +45,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install packaging tools
         run: |
@@ -71,7 +71,7 @@ jobs:
           test -x /usr/bin/xarm-dev
 
           test -f \
-            /usr/lib/udev/rules.d/99-xarm-dev.rules
+            /usr/lib/udev/rules.d/70-xarm-dev.rules
 
           test -f \
             /usr/share/doc/xarm-dev/copyright
@@ -82,6 +82,9 @@ jobs:
           test -f \
             /usr/share/man/man1/xarm-dev.1.gz
 
+          test -f \
+            /usr/share/metainfo/com.chrisbot.xarm_dev.metainfo.xml
+
           VERSION="$(dpkg-query -W -f='${Version}' xarm-dev)"
           test "$(xarm-dev --version)" = "$VERSION"
 
@@ -89,8 +92,8 @@ jobs:
           xarm-dev doctor
 
           diff \
-            tools/xarm-dev/package/usr/lib/udev/rules.d/99-xarm-dev.rules \
-            /usr/lib/udev/rules.d/99-xarm-dev.rules
+            tools/xarm-dev/package/usr/lib/udev/rules.d/70-xarm-dev.rules \
+            /usr/lib/udev/rules.d/70-xarm-dev.rules
 
       - name: Verify package removal
         run: |
@@ -99,13 +102,16 @@ jobs:
           test ! -e /usr/bin/xarm-dev
 
           test ! -e \
-            /usr/lib/udev/rules.d/99-xarm-dev.rules
+            /usr/lib/udev/rules.d/70-xarm-dev.rules
 
           test ! -e \
             /usr/share/doc/xarm-dev
 
           test ! -e \
             /usr/share/man/man1/xarm-dev.1.gz
+
+          test ! -e \
+            /usr/share/metainfo/com.chrisbot.xarm_dev.metainfo.xml
 
       - name: Generate checksums
         working-directory: tools/xarm-dev/dist
@@ -114,7 +120,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Upload Debian package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: xarm-dev-debian
           path: |

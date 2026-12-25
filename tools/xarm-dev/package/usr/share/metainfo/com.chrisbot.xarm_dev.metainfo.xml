@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="generic">
+  <id>com.chrisbot.xarm_dev</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>xarm-dev</name>
+  <summary>Development tools for xArm1S and LeArm robotic arms</summary>
+
+  <description>
+    <p>
+      Development environment initialization, USB device
+      configuration, hardware enumeration and diagnostic
+      utilities for compatible robotic arm controllers.
+    </p>
+    <p>
+      Provides Python virtual environment setup and
+      non-transmitting USB HID interface access checks.
+    </p>
+  </description>
+
+  <url type="homepage">https://github.com/ccourson/Hiwonder-xArm1S</url>
+  <url type="bugtracker">https://github.com/ccourson/Hiwonder-xArm1S/issues</url>
+
+  <provides>
+    <modalias>usb:v0483p5750d*</modalias>
+    <binary>xarm-dev</binary>
+  </provides>
+
+  <releases>
+    <release version="0.2.0" date="2026-12-25"/>
+  </releases>
+</component>
