@@ -4,6 +4,14 @@ cat > CHANGELOG.md <<'EOF'
 ## [Unreleased]
 
 - Experimental browser-based robot communication using WebHID.
+- Modernized xarm-dev development utility (v0.2.0).
+- Python environment initialization and diagnostic commands.
+- USB HID enumeration and non-transmitting access checks.
+- ChromeOS Linux environment detection and WebHID guidance.
+- Debian package build script, changelog, and manual page.
+- 19 automated xarm-dev regression tests.
+- Automated Debian package construction and validation
+  through GitHub Actions.
 
 ### Fixed
 
@@ -68,12 +76,23 @@ cat > CHANGELOG.md <<'EOF'
 - Modernized the Python Makefile while retaining make init.
 - Updated Python installation instructions to use virtual environments.
 - Clarified hardware compatibility limitations and servo safety considerations.
+- Updated Debian package dependencies for isolated Python
+  development environments.
+- Extended udev configuration to support raw HID access.
+- Replaced the tracked legacy Debian binary with a
+  source-based package build process.
 
 ### Testing
 - Verified clean editable installation on Debian Linux using Python 3.11.
 - Verified HIDAPI and PySerial imports.
 - Verified dependency integrity using pip check.
 - All 19 Python regression tests passed.
+- Verified all 19 xarm-dev regression tests.
+- Verified Debian package construction and clean Lintian results.
+- Verified installation, removal, and reinstallation on
+  Debian 12 within ChromeOS.
+- Confirmed that package removal preserves Python virtual
+  environments and installed Python dependencies.
 
 ### Compatibility
 

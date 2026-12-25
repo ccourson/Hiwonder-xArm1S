@@ -1,0 +1,96 @@
+.TH XARM-DEV 1 "December 2026" "xarm-dev 0.2.0" "User Commands"
+.SH NAME
+xarm-dev \- development tools for xArm1S and LeArm robotic arms
+.SH SYNOPSIS
+.B xarm-dev
+.RI [ command ]
+.RI [ options ]
+.SH DESCRIPTION
+.B xarm-dev
+provides Python development environment initialization,
+USB HID device enumeration, access checks, and diagnostic
+utilities for compatible robotic arm controllers.
+.PP
+The utility does not transmit robot movement commands.
+.SH COMMANDS
+.TP
+.BR init " [directory]"
+Create or update a Python virtual environment containing
+HIDAPI and PySerial. The default directory is env.
+The environment must be activated separately.
+.TP
+.B doctor
+Report operating system, virtualization, Python environment,
+dependencies, user groups, udev configuration, and USB HID
+device visibility.
+.TP
+.B devices
+Enumerate USB HID interfaces matching vendor ID 0483
+and product ID 5750.
+.TP
+.B devices \-\-all
+Enumerate all USB HID interfaces visible to HIDAPI.
+.TP
+.B devices \-\-check\-access
+Attempt to open and close each matching HID interface.
+No robot control commands are transmitted.
+.TP
+.B \-\-version
+Display the installed utility version.
+.TP
+.BR \-h ", " \-\-help
+Display command-line usage information.
+.SH EXAMPLES
+Create and activate a development environment:
+.PP
+.nf
+    xarm-dev init .venv
+    source .venv/bin/activate
+.fi
+.PP
+Inspect the development environment:
+.PP
+.nf
+    xarm-dev doctor
+.fi
+.PP
+Check access to compatible USB HID interfaces:
+.PP
+.nf
+    xarm-dev devices --check-access
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+Successful execution.
+.TP
+.B 1
+Operation failed, or no accessible matching device was found
+during an access check.
+.TP
+.B 2
+Invalid command-line arguments.
+.SH FILES
+.TP
+.I /usr/lib/udev/rules.d/99-xarm-dev.rules
+USB and raw HID device permission rules.
+.SH CHROMEOS
+USB device visibility within the ChromeOS Linux environment
+depends on device sharing.
+A device unavailable to Linux may still be accessible
+through native browser WebHID.
+.PP
+WebHID battery voltage communication has been verified
+with physical xArm1S and LeArm controllers on a Chromebook.
+.SH AUTHOR
+Chris Courson <chris@chrisbot.com>
+.SH LICENSE
+MIT
+.SH BUGS
+Report issues at:
+.UR https://github.com/ccourson/Hiwonder-xArm1S/issues
+.UE
+.SH SEE ALSO
+.BR python3 (1),
+.BR lsusb (8),
+.BR udev (7)

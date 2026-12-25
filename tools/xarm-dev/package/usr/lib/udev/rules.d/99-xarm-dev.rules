@@ -1,1 +1,6 @@
+# xArm1S and compatible robotic arm controllers.
+# USB access through libusb.
 SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5750", MODE="0660", GROUP="plugdev"
+
+# Raw HID access through the hidraw backend.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5750", MODE="0660", GROUP="plugdev"

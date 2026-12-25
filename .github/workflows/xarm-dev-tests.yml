@@ -1,0 +1,124 @@
+name: xarm-dev Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Regression tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate Bash syntax
+        run: |
+          bash -n tools/xarm-dev/package/usr/bin/xarm-dev
+          bash -n tools/xarm-dev/build.sh
+
+      - name: Validate maintainer script syntax
+        run: |
+          sh -n tools/xarm-dev/package/DEBIAN/postinst
+
+      - name: Run xarm-dev regression tests
+        run: |
+          python -m unittest discover \
+            -s tools/xarm-dev/tests -v
+
+  package:
+    name: Debian package
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lintian
+
+      - name: Build Debian package
+        run: |
+          tools/xarm-dev/build.sh
+
+      - name: Validate Debian package
+        run: |
+          lintian --fail-on error,warning \
+            tools/xarm-dev/dist/*.deb
+
+      - name: Install Debian package
+        run: |
+          sudo apt-get install -y \
+            ./tools/xarm-dev/dist/*.deb
+
+      - name: Verify installation
+        run: |
+          test -x /usr/bin/xarm-dev
+
+          test -f \
+            /usr/lib/udev/rules.d/99-xarm-dev.rules
+
+          test -f \
+            /usr/share/doc/xarm-dev/copyright
+
+          test -f \
+            /usr/share/doc/xarm-dev/changelog.gz
+
+          test -f \
+            /usr/share/man/man1/xarm-dev.1.gz
+
+          VERSION="$(dpkg-query -W -f='${Version}' xarm-dev)"
+          test "$(xarm-dev --version)" = "$VERSION"
+
+          xarm-dev --help
+          xarm-dev doctor
+
+          diff \
+            tools/xarm-dev/package/usr/lib/udev/rules.d/99-xarm-dev.rules \
+            /usr/lib/udev/rules.d/99-xarm-dev.rules
+
+      - name: Verify package removal
+        run: |
+          sudo apt-get remove -y xarm-dev
+
+          test ! -e /usr/bin/xarm-dev
+
+          test ! -e \
+            /usr/lib/udev/rules.d/99-xarm-dev.rules
+
+          test ! -e \
+            /usr/share/doc/xarm-dev
+
+          test ! -e \
+            /usr/share/man/man1/xarm-dev.1.gz
+
+      - name: Generate checksums
+        working-directory: tools/xarm-dev/dist
+        run: |
+          sha256sum *.deb > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: xarm-dev-debian
+          path: |
+            tools/xarm-dev/dist/*.deb
+            tools/xarm-dev/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

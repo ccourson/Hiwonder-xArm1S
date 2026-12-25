@@ -19,3 +19,8 @@ dist/
 .coverage
 .coverage.*
 htmlcov/
+
+# Generated xarm-dev package documentation
+/tools/xarm-dev/package/usr/share/doc/xarm-dev/changelog.gz
+/tools/xarm-dev/package/usr/share/man/man1/xarm-dev.1.gz
+/tools/xarm-dev/package/usr/share/doc/xarm-dev/copyright

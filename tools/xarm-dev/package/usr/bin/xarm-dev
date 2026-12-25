@@ -1,44 +1,324 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# Exit on error
-set -e
+set -euo pipefail
 
-# Get command line arguments
-if [[ $2 ]]
-then
-    echo "Too many args"
-    exit 1
-fi
+VERSION="0.2.0"
 
-case $1 in
+show_help() {
+    cat <<HELP
+xarm-dev $VERSION
 
-    init)
-        echo "Initializing xArm Python project..."
-        python3 -m venv env
-        source env/bin/activate
-        pip3 install --upgrade setuptools
-        pip3 install hidapi
-        echo "Project ready."
-    ;;
+Development utility for xArm1S and LeArm robotic arms.
 
-    --version)
-        echo "xarm-dev version 0.1-ubuntu"
-    ;;
+Usage:
+  xarm-dev init [directory]
+  xarm-dev doctor
+  xarm-dev devices [--all | --check-access]
+  xarm-dev --version
+  xarm-dev --help
 
-    * | --help)
-        err=0
-        if [[ $1 ]]
-        then
-            echo "Bad or missing argument."
-            err = 1
+Commands:
+  init       Create a Python virtual environment.
+             Default directory: env
+  doctor     Diagnose the development environment.
+  devices    Enumerate matching USB HID devices.
+             --all          Enumerate all HID interfaces.
+             --check-access Test opening matching interfaces
+                            without sending commands.
+
+Activate your virtual environment before running
+Python-based diagnostics.
+
+Project:
+  https://github.com/ccourson/Hiwonder-xArm1S
+HELP
+}
+
+python_available() {
+    command -v python3 >/dev/null 2>&1
+}
+
+init_environment() {
+    local directory="${1:-env}"
+
+    if ! python_available; then
+        echo "Error: Python 3 is not installed." >&2
+        return 1
+    fi
+
+    if [[ -e "$directory" && ! -f "$directory/pyvenv.cfg" ]]; then
+        echo "Error: $directory exists and is not a virtual environment." >&2
+        return 1
+    fi
+
+    if [[ ! -f "$directory/pyvenv.cfg" ]]; then
+        echo "Creating virtual environment: $directory"
+        python3 -m venv -- "$directory"
+    else
+        echo "Using existing virtual environment: $directory"
+    fi
+
+    "$directory/bin/python" -m pip install --upgrade pip
+    "$directory/bin/python" -m pip install hidapi pyserial
+    "$directory/bin/python" -m pip check
+
+    echo
+    echo "Development environment initialized."
+    printf 'Activate with: source %q\n' "$directory/bin/activate"
+}
+
+check_module() {
+    local module="$1"
+    local label="$2"
+
+    if python3 -c "import $module" >/dev/null 2>&1; then
+        printf '[ OK ] %s\n' "$label"
+    else
+        printf '[WARN] %s not available\n' "$label"
+    fi
+}
+
+is_chromeos() {
+    grep -Eqi 'cros-kernel@chromium.org|Chromium OS'         /proc/version 2>/dev/null ||
+        [[ -d /mnt/chromeos ]]
+}
+
+check_usb() {
+    echo "USB visibility"
+
+    if ! command -v lsusb >/dev/null 2>&1; then
+        echo "[INFO] lsusb unavailable (install usbutils)"
+        return 0
+    fi
+
+    local result
+
+    if result=$(lsusb -d 0483:5750 2>&1); then
+        echo "[ OK ] Matching USB devices visible"
+        printf '%s\n' "$result"
+    elif [[ -z "$result" ]]; then
+        echo "[WARN] No matching USB devices visible to Linux"
+    else
+        echo "[WARN] USB enumeration failed"
+        printf '%s\n' "$result"
+    fi
+
+    local nodes=(/dev/hidraw*)
+
+    if [[ -e "${nodes[0]}" ]]; then
+        echo "[ OK ] Raw HID device nodes present"
+        ls -l -- "${nodes[@]}"
+    else
+        echo "[INFO] No raw HID device nodes present"
+    fi
+}
+
+doctor() {
+    echo "xArm Development Environment"
+    echo "xarm-dev version: $VERSION"
+    echo
+
+    if [[ -r /etc/os-release ]]; then
+        (
+            source /etc/os-release
+            printf 'OS: %s\n' "$PRETTY_NAME"
+        )
+    fi
+
+    printf 'Architecture: %s\n' "$(uname -m)"
+
+    if command -v systemd-detect-virt >/dev/null 2>&1; then
+        printf 'Virtualization: %s\n'             "$(systemd-detect-virt || true)"
+    fi
+
+    if is_chromeos; then
+        echo "[INFO] ChromeOS Linux environment detected"
+    fi
+
+    if ! python_available; then
+        echo "[FAIL] Python 3 not installed"
+        return 1
+    fi
+
+    printf '[ OK ] %s\n' "$(python3 --version)"
+
+    check_module venv "Virtual environment module"
+    check_module ensurepip "Virtual environment pip support"
+    if python3 -c "import pip" >/dev/null 2>&1; then
+        echo "[ OK ] pip available"
+    elif [[ -n "${VIRTUAL_ENV:-}" ]]; then
+        echo "[WARN] pip unavailable in active environment"
+    else
+        echo "[INFO] System pip unavailable; use a virtual environment"
+    fi
+
+    if [[ -n "${VIRTUAL_ENV:-}" ]]; then
+        printf '[ OK ] Active environment: %s\n' "$VIRTUAL_ENV"
+    else
+        echo "[INFO] No virtual environment activated"
+    fi
+
+    check_module hid "HIDAPI"
+    check_module serial "PySerial"
+    check_module xarm "xarm Python library"
+
+    if getent group plugdev >/dev/null; then
+        echo "[ OK ] plugdev group exists"
+    else
+        echo "[WARN] plugdev group not found"
+    fi
+
+    if id -nG | tr ' ' '\n' | grep -qx plugdev; then
+        echo "[ OK ] Current user belongs to plugdev"
+    else
+        echo "[WARN] Current user does not belong to plugdev"
+    fi
+
+    if id -nG | tr ' ' '\n' | grep -qx dialout; then
+        echo "[ OK ] Current user belongs to dialout"
+    else
+        echo "[INFO] Current user does not belong to dialout"
+    fi
+
+    if [[ -f /usr/lib/udev/rules.d/99-xarm-dev.rules ]]; then
+        echo "[ OK ] xarm-dev udev rules installed"
+    else
+        echo "[WARN] xarm-dev udev rules not found"
+    fi
+
+    echo
+
+    check_usb
+    echo
+    echo "HID visibility"
+
+    if python3 -c "import hid" >/dev/null 2>&1; then
+        if ! devices; then
+            echo "[WARN] HID diagnostics could not complete"
         fi
-        echo "usage: xarm-dev [--version] [--help] <command> <[args]>"
-        echo ""
-        echo "xarm-dev commands:"
-        echo ""
-        echo "   init              Initialize a project folder. Activate a virtual"
-        echo "                     Python environment, upgrade setuptools and install"
-        echo "                     hidapi package into virtual environment site packages."
-        exit $err
-    ;;
+    else
+        echo "[INFO] Activate an initialized environment"
+        echo "       to enumerate USB HID devices."
+    fi
+
+    if is_chromeos; then
+        echo
+        echo "ChromeOS guidance"
+        echo "  USB visibility in Linux depends on device sharing."
+        echo "  Check ChromeOS Linux USB device settings."
+        echo "  A device absent from Linux may still work in Chrome."
+        echo "  Native WebHID communication has been verified"
+        echo "  with physical xArm1S and LeArm controllers."
+        echo
+        echo "  See experiments/webhid/ in the project repository."
+    fi
+}
+
+devices() {
+    python3 - "${1:-}" <<'PY'
+import sys
+
+mode = sys.argv[1]
+
+try:
+    import hid
+except ImportError:
+    print("HIDAPI is not installed in the current environment.",
+          file=sys.stderr)
+    print("Run xarm-dev init and activate the environment.",
+          file=sys.stderr)
+    sys.exit(1)
+
+try:
+    if mode == "--all":
+        devices = hid.enumerate()
+    else:
+        devices = hid.enumerate(0x0483, 0x5750)
+except Exception as exc:
+    print(f"HID enumeration failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+label = "All" if mode == "--all" else "Matching"
+print(f"{label} USB HID interfaces found: {len(devices)}")
+
+access_failed = False
+
+for index, device in enumerate(devices, 1):
+    print()
+    print(f"Interface {index}")
+    print(f"  Vendor ID:    0x{device['vendor_id']:04X}")
+    print(f"  Product ID:   0x{device['product_id']:04X}")
+    print(f"  Manufacturer: {device.get('manufacturer_string')}")
+    print(f"  Product:      {device.get('product_string')}")
+    print(f"  Serial:       {device.get('serial_number')}")
+    print(f"  Interface:    {device.get('interface_number')}")
+    print(f"  Path:         {device.get('path')}")
+
+    if mode == "--check-access":
+        handle = None
+        try:
+            handle = hid.device()
+            handle.open_path(device["path"])
+            print("  Access:       [ OK ] Open successful")
+        except Exception as exc:
+            access_failed = True
+            print(f"  Access:       [FAIL] {exc}")
+        finally:
+            if handle is not None:
+                handle.close()
+
+if not devices:
+    if mode == "--all":
+        print("No USB HID interfaces detected.")
+    else:
+        print("No matching USB HID interfaces detected.")
+    print("Check power, USB connection and device sharing.")
+
+if mode == "--check-access":
+    if access_failed or not devices:
+        sys.exit(1)
+PY
+}
+
+command="${1:---help}"
+
+case "$command" in
+    init)
+        if (( $# > 2 )); then
+            echo "Usage: xarm-dev init [directory]" >&2
+            exit 2
+        fi
+        init_environment "${2:-env}"
+        ;;
+    devices)
+        if (( $# > 2 )); then
+            echo "Unexpected arguments." >&2
+            exit 2
+        fi
+        case "${2:-}" in
+            ""|--all|--check-access)
+                devices "${2:-}"
+                ;;
+            *)
+                echo "Usage: xarm-dev devices [--all | --check-access]" >&2
+                exit 2
+                ;;
+        esac
+        ;;
+    doctor|--version|--help|-h)
+        if (( $# > 1 )); then
+            echo "Unexpected arguments." >&2
+            exit 2
+        fi
+        case "$command" in
+            doctor) doctor ;;
+            --version) echo "$VERSION" ;;
+            *) show_help ;;
+        esac
+        ;;
+    *)
+        echo "Unknown command: $command" >&2
+        show_help >&2
+        exit 2
+        ;;
 esac

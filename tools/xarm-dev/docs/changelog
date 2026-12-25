@@ -1,0 +1,16 @@
+xarm-dev (0.2.0) unstable; urgency=medium
+
+  * Consolidate development tools into the Hiwonder-xArm1S repository.
+  * Modernize Python virtual environment initialization.
+  * Install HIDAPI and PySerial within isolated environments.
+  * Add development environment diagnostics.
+  * Add filtered and unfiltered USB HID device enumeration.
+  * Add non-transmitting HID interface access checks.
+  * Add ChromeOS Linux environment detection and guidance.
+  * Add raw HID device permission rules.
+  * Improve command-line argument validation and error handling.
+  * Add automated regression tests and GitHub Actions integration.
+  * Standardize licensing under MIT.
+  * Add manual page and repeatable Debian package construction.
+
+ -- Chris Courson <chris@chrisbot.com>  Fri, 25 Dec 2026 13:53:18 -0500
