@@ -46,7 +46,7 @@
   "mechanicalLimitsVerified": false,
   "capabilities": {
     "batteryVoltageWebHid": "hardware-verified",
-    "servoMove": "implementation-derived",
+    "servoMove": "hardware-verified",
     "servoPositionFeedback": "hardware-verified",
     "servoTorqueRelease": "implementation-derived",
     "actionGroups": "implementation-derived",

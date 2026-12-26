@@ -42,8 +42,8 @@ The primary implementation references are
 
 Reported bench observations include USB HID battery-voltage responses from
 both physical robot models on ChromeOS, a six-servo xArm1S position-feedback
-response verified through the API Workbench on December 26, 2026, and a
-historical xArm1S serial communication-error beep observation by the project
-maintainer.
+response and a single-servo xArm1S movement verified through the API
+Workbench on December 26, 2026, and a historical xArm1S serial
+communication-error beep observation by the project maintainer.
 
 This specification is versioned independently from the libraries.

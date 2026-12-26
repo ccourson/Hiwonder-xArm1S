@@ -187,8 +187,9 @@ new operation.
 ## Deliberate scope
 
 - Position feedback is hardware-verified for six servos via xArm1S WebHID
-  on December 26, 2026. Movement itself is still implementation-derived
-  until the first physical movement test is recorded.
+  on December 26, 2026. Single-servo movement was also hardware-verified on
+  that date via xArm1S WebHID; multi-servo and WebSerial movement remain
+  unverified. The initial test envelope is unchanged.
 - Torque release, raw error beep and action-group execution remain outside
   the controller API. Their pure encoders remain available for offline
   conformance tests.

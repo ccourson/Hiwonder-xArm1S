@@ -7,7 +7,7 @@ a model capability difference, not a designation of partial project support.
 | Capability | xArm1S | LeArm |
 | --- | --- | --- |
 | USB HID connection and battery voltage | Hardware-verified | Hardware-verified |
-| Servo movement | Supported (existing implementation) | Supported (existing implementation) |
+| Servo movement | Hardware-verified (WebHID, single servo) | Supported (existing implementation) |
 | Raw position feedback | Hardware-verified (WebHID, six servos) | Unsupported |
 | Servo torque release | Implementation-derived | Unverified |
 | Action groups | Implementation-derived | Unverified |

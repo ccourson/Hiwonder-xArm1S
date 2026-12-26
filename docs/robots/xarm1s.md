@@ -8,6 +8,9 @@
   a promise of safe joint travel.
 - Position feedback hardware-verified via WebHID on December 26, 2026:
   all six servo positions returned in one request. WebSerial remains unverified.
+- Single-servo movement hardware-verified via WebHID on December 26, 2026,
+  with separate preflight and post-move position reads. Physical multi-servo
+  movement and WebSerial movement are not yet verified.
 - USB HID battery-voltage access verified on physical hardware via WebHID.
 - The historical standalone serial error-beep observation was verified on
   this model only.

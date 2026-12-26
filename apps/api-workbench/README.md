@@ -119,6 +119,13 @@ physical xArm1S over WebHID. The declared exchange is preserved in the
 
 ### First controlled physical movement
 
+The maintainer verified an initial physical xArm1S WebHID movement on
+December 26, 2026: servo 1 moved from raw position 548 toward target 568
+with a 2000 ms duration, and separate position feedback reported 564.
+The [protocol documentation](../../docs/protocol/commands.md) and shared
+fixtures preserve the exact observed packets. Further physical testing
+remains constrained.
+
 This is experimental; start with the virtual procedure above. Use **only**
 a physical xArm1S via WebHID. Support the arm, keep hands and other objects
 away from the working volume and pinch points, confirm the chosen servo has

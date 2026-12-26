@@ -5,7 +5,7 @@ u16 are unsigned 16-bit little-endian values.
 
 | ID | Meaning | Request payload | Response/event evidence |
 | --- | --- | --- | --- |
-| 03 | Move servos | count, duration (u16 ms), repeated ID + position (u16) | Existing code sends without awaiting a reply |
+| 03 | Move servos | count, duration (u16 ms), repeated ID + position (u16) | Single-servo movement hardware-verified on xArm1S via WebHID; no acknowledgement established |
 | 06 | Run action group | group, repetitions (u16) | Arduino implementation |
 | 07 | Stop action group | Empty | Arduino also recognizes a stop event |
 | 08 | Action group ended | Not a request | Arduino recognizes event command; payload not established |
@@ -34,6 +34,32 @@ selected model and configured mechanical limits. The xArm1S Python library
 also provides angle conversions; those are software-level conveniences,
 not additional wire fields. A host-side wait is not motion-completion
 feedback.
+
+### Hardware-verified single-servo movement (December 26, 2026)
+
+The maintainer confirmed a physical xArm1S movement using the API
+Workbench v0.2.0 via WebHID. Servo 1 had a preflight position of 548.
+The following command requested position 568 with a duration of 2000 ms:
+
+```text
+TX: 55 55 08 03 01 D0 07 01 38 02
+```
+
+The Workbench then made a separate six-servo position request after the
+host-side wait and observed servo 1 at 564. The measured displacement was
+16 raw units, and the position error was 4 raw units. The remaining five
+servos differed by at most one raw unit from the preflight readings.
+
+The captured movement packet is in
+[servo-move.json](../../protocol/fixtures/servo-move.json), with the
+pre- and post-move position exchanges in
+[servo-position.json](../../protocol/fixtures/servo-position.json).
+There was no movement acknowledgement captured; the observed feedback
+came from separate command 0x15 exchanges.
+
+This verifies the single-servo encoding and observed movement for one
+physical xArm1S over WebHID. It does not establish multi-servo behavior,
+mechanical travel limits, or physical LeArm or WebSerial compatibility.
 
 ## 0x15 — Get servo positions
 

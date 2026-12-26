@@ -81,5 +81,31 @@
         5
       ]
     }
+  },
+  {
+    "name": "xarm1s-single-servo-move-webhid",
+    "verification": "hardware-verified",
+    "model": "xarm1s",
+    "transport": "webhid",
+    "expected": {
+      "durationMs": 2000,
+      "positions": {
+        "1": 568
+      }
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        8,
+        3,
+        1,
+        208,
+        7,
+        1,
+        56,
+        2
+      ]
+    }
   }
 ]
