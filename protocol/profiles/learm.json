@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "learm",
+  "name": "LeArm",
+  "usb": {
+    "vendorId": 1155,
+    "productId": 22352,
+    "reportId": 0,
+    "reportBytes": 64
+  },
+  "servoIds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "nominalRawPositionRanges": {
+    "1": [
+      1500,
+      2500
+    ],
+    "2": [
+      500,
+      2500
+    ],
+    "3": [
+      500,
+      2500
+    ],
+    "4": [
+      500,
+      2500
+    ],
+    "5": [
+      500,
+      2500
+    ],
+    "6": [
+      500,
+      2500
+    ]
+  },
+  "rangeEvidence": "implementation-derived",
+  "mechanicalLimitsVerified": false,
+  "capabilities": {
+    "batteryVoltageWebHid": "hardware-verified",
+    "servoMove": "implementation-derived",
+    "servoPositionFeedback": "unsupported",
+    "servoTorqueRelease": "unverified",
+    "actionGroups": "unverified",
+    "rawSerialErrorBeep": "unverified",
+    "rawUsbErrorBeep": "unverified",
+    "webSerial": "unverified"
+  }
+}

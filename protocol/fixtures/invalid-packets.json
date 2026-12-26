@@ -1,0 +1,200 @@
+[
+  {
+    "name": "empty-response",
+    "verification": "synthetic",
+    "packet": [],
+    "expectedCommand": 15,
+    "error": "incomplete-header"
+  },
+  {
+    "name": "short-header",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      4
+    ],
+    "expectedCommand": 15,
+    "error": "incomplete-header"
+  },
+  {
+    "name": "bad-signature",
+    "verification": "synthetic",
+    "packet": [
+      84,
+      85,
+      4,
+      15,
+      231,
+      29
+    ],
+    "expectedCommand": 15,
+    "error": "bad-signature"
+  },
+  {
+    "name": "invalid-length",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      1,
+      15
+    ],
+    "expectedCommand": 15,
+    "error": "invalid-length"
+  },
+  {
+    "name": "truncated-battery",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      4,
+      15,
+      231
+    ],
+    "expectedCommand": 15,
+    "error": "incomplete-frame"
+  },
+  {
+    "name": "unexpected-command",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      4,
+      20,
+      231,
+      29
+    ],
+    "expectedCommand": 15,
+    "error": "unexpected-command"
+  },
+  {
+    "name": "bad-battery-payload",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      3,
+      15,
+      231
+    ],
+    "expectedCommand": 15,
+    "error": "invalid-payload"
+  },
+  {
+    "name": "position-count-mismatch",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      6,
+      21,
+      2,
+      1,
+      244,
+      1
+    ],
+    "expectedCommand": 21,
+    "error": "invalid-payload",
+    "requestedIds": [
+      1,
+      2
+    ],
+    "model": "xarm1s"
+  },
+  {
+    "name": "position-wrong-id",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      6,
+      21,
+      1,
+      2,
+      244,
+      1
+    ],
+    "expectedCommand": 21,
+    "error": "unexpected-id",
+    "requestedIds": [
+      1
+    ],
+    "model": "xarm1s"
+  },
+  {
+    "name": "position-duplicate-id",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      9,
+      21,
+      2,
+      1,
+      244,
+      1,
+      1,
+      188,
+      2
+    ],
+    "expectedCommand": 21,
+    "error": "duplicate-id",
+    "requestedIds": [
+      1,
+      2
+    ],
+    "model": "xarm1s"
+  },
+  {
+    "name": "position-out-of-range",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      6,
+      21,
+      1,
+      1,
+      233,
+      3
+    ],
+    "expectedCommand": 21,
+    "error": "position-range",
+    "requestedIds": [
+      1
+    ],
+    "model": "xarm1s"
+  },
+  {
+    "name": "hid-declared-frame-too-long",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      255,
+      15
+    ],
+    "expectedCommand": 15,
+    "error": "incomplete-frame",
+    "syntheticHidTail": 0
+  },
+  {
+    "name": "hid-wrong-report-id",
+    "verification": "synthetic",
+    "packet": [
+      85,
+      85,
+      4,
+      15,
+      231,
+      29
+    ],
+    "expectedCommand": 15,
+    "error": "unexpected-report-id",
+    "syntheticHidTail": 0,
+    "reportId": 1
+  }
+]

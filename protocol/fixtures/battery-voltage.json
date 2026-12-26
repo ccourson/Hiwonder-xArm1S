@@ -1,0 +1,54 @@
+[
+  {
+    "name": "xarm1s-battery-voltage",
+    "verification": "hardware-verified",
+    "model": "xarm1s",
+    "transport": "webhid",
+    "request": {
+      "packet": [
+        85,
+        85,
+        2,
+        15
+      ]
+    },
+    "response": {
+      "packet": [
+        85,
+        85,
+        4,
+        15,
+        231,
+        29
+      ],
+      "millivolts": 7655,
+      "syntheticHidTail": 165
+    }
+  },
+  {
+    "name": "learm-battery-voltage",
+    "verification": "hardware-verified",
+    "model": "learm",
+    "transport": "webhid",
+    "request": {
+      "packet": [
+        85,
+        85,
+        2,
+        15
+      ]
+    },
+    "response": {
+      "packet": [
+        85,
+        85,
+        4,
+        15,
+        33,
+        29
+      ],
+      "millivolts": 7457,
+      "syntheticHidTail": 60
+    }
+  }
+]

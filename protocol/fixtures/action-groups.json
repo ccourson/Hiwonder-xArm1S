@@ -1,0 +1,53 @@
+[
+  {
+    "name": "run-group",
+    "verification": "synthetic",
+    "expected": {
+      "group": 2,
+      "repetitions": 3
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        5,
+        6,
+        2,
+        3,
+        0
+      ]
+    }
+  },
+  {
+    "name": "stop-group",
+    "verification": "synthetic",
+    "expected": {},
+    "request": {
+      "packet": [
+        85,
+        85,
+        2,
+        7
+      ]
+    }
+  },
+  {
+    "name": "group-speed",
+    "verification": "synthetic",
+    "expected": {
+      "group": 2,
+      "percent": 100
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        5,
+        11,
+        2,
+        100,
+        0
+      ]
+    }
+  }
+]

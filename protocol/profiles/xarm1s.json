@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "xarm1s",
+  "name": "Hiwonder xArm1S",
+  "usb": {
+    "vendorId": 1155,
+    "productId": 22352,
+    "reportId": 0,
+    "reportBytes": 64
+  },
+  "servoIds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "nominalRawPositionRanges": {
+    "1": [
+      0,
+      1000
+    ],
+    "2": [
+      0,
+      1000
+    ],
+    "3": [
+      0,
+      1000
+    ],
+    "4": [
+      0,
+      1000
+    ],
+    "5": [
+      0,
+      1000
+    ],
+    "6": [
+      0,
+      1000
+    ]
+  },
+  "rangeEvidence": "implementation-derived",
+  "mechanicalLimitsVerified": false,
+  "capabilities": {
+    "batteryVoltageWebHid": "hardware-verified",
+    "servoMove": "implementation-derived",
+    "servoPositionFeedback": "implementation-derived",
+    "servoTorqueRelease": "implementation-derived",
+    "actionGroups": "implementation-derived",
+    "rawSerialErrorBeep": "hardware-verified",
+    "rawUsbErrorBeep": "unverified",
+    "webSerial": "unverified"
+  }
+}

@@ -1,0 +1,85 @@
+[
+  {
+    "name": "xarm1s-single-servo",
+    "verification": "synthetic",
+    "model": "xarm1s",
+    "expected": {
+      "durationMs": 1000,
+      "positions": {
+        "1": 500
+      }
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        8,
+        3,
+        1,
+        232,
+        3,
+        1,
+        244,
+        1
+      ]
+    }
+  },
+  {
+    "name": "xarm1s-multiple-servos",
+    "verification": "synthetic",
+    "model": "xarm1s",
+    "expected": {
+      "durationMs": 2000,
+      "positions": {
+        "1": 300,
+        "3": 700
+      }
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        11,
+        3,
+        2,
+        208,
+        7,
+        1,
+        44,
+        1,
+        3,
+        188,
+        2
+      ]
+    }
+  },
+  {
+    "name": "learm-model-specific-raw-units",
+    "verification": "synthetic",
+    "model": "learm",
+    "expected": {
+      "durationMs": 1000,
+      "positions": {
+        "1": 2000,
+        "2": 1500
+      }
+    },
+    "request": {
+      "packet": [
+        85,
+        85,
+        11,
+        3,
+        2,
+        232,
+        3,
+        1,
+        208,
+        7,
+        2,
+        220,
+        5
+      ]
+    }
+  }
+]

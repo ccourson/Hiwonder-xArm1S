@@ -1,0 +1,52 @@
+[
+  {
+    "name": "single-servo-release",
+    "verification": "synthetic",
+    "expected": {
+      "ids": [
+        2
+      ]
+    },
+    "model": "xarm1s",
+    "request": {
+      "packet": [
+        85,
+        85,
+        4,
+        20,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "name": "all-six-servo-release",
+    "verification": "synthetic",
+    "expected": {
+      "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "model": "xarm1s",
+    "request": {
+      "packet": [
+        85,
+        85,
+        9,
+        20,
+        6,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  }
+]
