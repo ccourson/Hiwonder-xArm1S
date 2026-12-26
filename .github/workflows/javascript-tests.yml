@@ -25,3 +25,5 @@ jobs:
         run: python3 protocol/validate.py
       - name: Run JavaScript SDK tests
         run: npm --prefix libraries/javascript test
+      - name: Run API Workbench tests
+        run: npm --prefix apps/api-workbench test

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>xArm API Workbench</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <h1>xArm API Workbench</h1>
+        <p>Hiwonder xArm1S / LeArm</p>
+      </div>
+    </div>
+    <nav aria-label="Documentation">
+      <a href="../../docs/protocol/README.md">Protocol</a>
+      <a href="../../libraries/javascript/README.md">SDK</a>
+      <span class="version" id="version">v0.1.0</span>
+    </nav>
+  </header>
+  <main>
+    <section class="connection panel" aria-labelledby="connection-title">
+      <div class="connection-status">
+        <h2 id="connection-title">Connection</h2>
+        <span class="state disconnected" id="state" role="status"><span class="dot"></span><span id="state-text">Disconnected</span></span>
+      </div>
+      <label for="model">Robot model
+        <select id="model">
+          <option value="xarm1s">xArm1S</option>
+          <option value="learm">LeArm</option>
+        </select>
+      </label>
+      <label for="transport">Transport
+        <select id="transport">
+          <option value="virtual">Virtual robot</option>
+          <option value="hid">USB HID (WebHID)</option>
+          <option value="serial">Serial (WebSerial)</option>
+        </select>
+      </label>
+      <div class="connection-buttons">
+        <button id="connect" class="primary" type="button">Connect</button>
+        <button id="disconnect" type="button" disabled>Disconnect</button>
+      </div>
+      <p id="availability" class="environment"></p>
+    </section>
+    <div class="workbench">
+      <aside class="panel catalog" aria-labelledby="catalog-title">
+        <div class="panel-heading">
+          <h2 id="catalog-title">Commands</h2>
+        </div>
+        <div id="command-list" class="command-list"></div>
+        <p class="catalog-note">Read commands use the SDK. Encode-only commands never transmit a packet.</p>
+      </aside>
+      <div class="workspace">
+        <section class="panel editor" aria-labelledby="command-title">
+          <div class="panel-heading command-heading">
+            <span id="command-code" class="command-code">0x0F</span>
+            <span id="command-mode" class="mode-tag">Read</span>
+          </div>
+          <h2 id="command-title">Battery voltage</h2>
+          <p id="command-description" class="description"></p>
+          <dl class="wire-format">
+            <div><dt>Request</dt><dd id="request-format"></dd></div>
+            <div><dt>Response</dt><dd id="response-format"></dd></div>
+          </dl>
+          <p id="command-note" class="notice"></p>
+          <form id="command-form" novalidate>
+            <fieldset id="parameters">
+              <legend>Parameters</legend>
+              <div id="parameter-fields"></div>
+            </fieldset>
+            <div class="command-actions">
+              <button id="run" class="primary" type="button" disabled>Run read</button>
+              <button id="preview" type="button">Preview request</button>
+            </div>
+          </form>
+          <div class="result-area">
+            <div class="panel-heading"><h3>Result</h3><span id="result-source" class="muted"></span></div>
+            <div id="result" class="result" aria-live="polite"><p class="empty">Run a read or build a packet to see its result.</p></div>
+          </div>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+        </section>
+        <div class="diagnostics">
+          <section class="panel trace-panel" aria-labelledby="trace-title">
+            <div class="panel-heading">
+              <div><h2 id="trace-title">Packet trace</h2><p id="trace-count" class="muted">0 entries</p></div>
+              <div class="trace-actions">
+                <button id="export" type="button" disabled>Export JSON</button>
+                <button id="clear" type="button" disabled>Clear</button>
+              </div>
+            </div>
+            <p class="trace-note">Logical controller frames, excluding HID report ID and padding. TX indicates a send attempt.</p>
+            <div class="trace-columns" aria-hidden="true"><span>Time</span><span>Type</span><span>Packet / event</span></div>
+            <div id="trace-list" class="trace-list" aria-label="Packet trace history">
+              <p class="empty trace-empty">No packets yet.</p>
+            </div>
+          </section>
+          <section class="panel inspector" aria-labelledby="inspector-title">
+            <div class="panel-heading">
+              <h2 id="inspector-title">Packet inspector</h2>
+              <button id="copy" type="button" disabled>Copy hex</button>
+            </div>
+            <p id="inspector-meta" class="muted">Select a trace entry.</p>
+            <div id="hex-bytes" class="hex-bytes" aria-label="Packet bytes"></div>
+            <div id="inspector-detail"></div>
+            <div id="packet-fields" class="field-scroll"></div>
+            <p id="inspector-message" class="muted" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <span>JavaScript SDK <span id="sdk-version"></span> · MIT License</span>
+      <a href="../../docs/protocol/safety.md">Robot safety</a>
+    </footer>
+  </main>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
