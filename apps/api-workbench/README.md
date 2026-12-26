@@ -1,6 +1,6 @@
 # xArm API Workbench
 
-**Version 0.1.0**
+**Version 0.2.0**
 
 An interactive browser-based command explorer and controller-protocol
 diagnostic tool, built on the
@@ -25,11 +25,11 @@ WebHID and WebSerial.
 
 ## Commands
 
-| Command | Hex | Workbench v0.1.0 |
+| Command | Hex | Workbench v0.2.0 |
 | --- | --- | --- |
 | Battery voltage | 0x0F | Preview or read on xArm1S and LeArm |
 | Servo positions | 0x15 | Preview or read on xArm1S; unsupported on LeArm |
-| Move servos | 0x03 | Encode only |
+| Move servos | 0x03 | Preview, virtual movement, or experimental controlled xArm1S WebHID |
 | Release servo torque | 0x14 | Encode only |
 | Run action group | 0x06 | Encode only |
 | Stop action group | 0x07 | Encode only |
@@ -41,9 +41,10 @@ builder uses the SDK's validated encoders, not an independent implementation
 of the protocol.
 
 **Encode-only means no transmission.** A preview can be built offline or
-while connected, and is explicitly marked PREVIEW in the trace. Connecting
-does not send a command. Only the two read operations have a live dispatch
-path. The historical raw xArm1S communication-error beep is not exposed.
+while connected and is marked PREVIEW in the trace. Connecting does not
+send a command. Movement has a separate, explicitly armed live-send path.
+The historical raw xArm1S communication-error beep, torque release and
+action groups remain offline or unavailable.
 
 ## Packet trace
 
@@ -83,9 +84,16 @@ for report-level research.
 5. Select Move servos and Build packet. The default xArm1S packet is
    `55 55 08 03 01 E8 03 01 F4 01`. Confirm that the new entry is
    PREVIEW, not TX.
-6. Disconnect, select LeArm and reconnect. Battery reads return a
+6. With the virtual xArm1S still connected, click Arm movement, choose
+   servo 1, enter raw position 520, duration 1000 ms, then Send virtual
+   movement. Unlike preview, this adds a TX command 0x03.
+7. After about a second, select Servo positions and read servo 1.
+   The virtual position is now 520. Leaving the movement panel disarms
+   further sends, without changing the position or cancelling an ongoing
+   move.
+8. Disconnect, select LeArm and reconnect. Battery reads return a
    simulated 7.457 V; position feedback is visibly unsupported.
-   The default LeArm servo 1 movement preview uses raw position 2000.
+   Virtual LeArm movement uses different nominal raw ranges.
 
 ### Physical WebHID tests
 
@@ -107,7 +115,42 @@ physical xArm1S over WebHID. The declared exchange is preserved in the
    six IDs in one request.
 5. Disconnect before physically exchanging robots. On LeArm, the
    position feedback command is blocked rather than probed.
-6. Export a trace if useful. Do not test motion with this release.
+6. Export a trace if useful. Proceed to a controlled physical test only after virtual movement passes.
+
+### First controlled physical movement
+
+This is experimental; start with the virtual procedure above. Use **only**
+a physical xArm1S via WebHID. Support the arm, keep hands and other objects
+away from the working volume and pinch points, confirm the chosen servo has
+clearance for a small movement, and keep immediate physical power control
+available. Do not assume the nominal positions or test envelope guarantee
+mechanical safety.
+
+1. Connect using WebHID and select Move servos. Check the physical
+   acknowledgement and click Arm movement. The Workbench reads all six
+   positions and sets the target fields to the measured baseline. There
+   is no movement transmission yet.
+2. Choose one servo with clearance and change its target by a small amount
+   (e.g. 5 raw units in a direction you have physically checked).
+   Leave the initial duration at 2000 ms. The software permits only a
+   single servo, ±20 raw units relative to both the armed baseline and
+   live position, and 1000–5000 ms duration.
+3. Click Build packet if desired; the trace entry must be PREVIEW.
+4. Review the target, check the individual movement acknowledgement,
+   then click Send physical movement. The expected logical sequence is a
+   six-servo position request/response, the TX 0x03 movement packet,
+   followed after the host-side wait by a separate position request/response.
+5. Compare requested and observed positions. The Workbench reports
+   readback, not a firmware motion-completion acknowledgement. A significant
+   discrepancy (more than 5 raw units) or a measured departure from the
+   arming envelope revokes authorization. Do not repeat an uncertain move.
+6. Disarm. This disables further movement but is not an emergency stop.
+   Export the trace and record whether the physical movement actually
+   occurred. Do not treat a successful host write as proof of safe movement.
+
+Physical LeArm and WebSerial motion are intentionally unavailable; use
+offline previews instead. The Workbench has no torque-release or action-group
+send button.
 
 WebSerial support remains preliminary. Confirm the serial adapter's
 electrical interface and wiring before use. No hardware WebSerial test is
@@ -126,7 +169,9 @@ npm --prefix apps/api-workbench test
 No npm installation is required. The Workbench tests check command
 encoding, model restrictions, trace data, decoded packet fields, the
 virtual controller, explicit connect and disconnect, fault handling, and
-the app's event wiring with DOM doubles. No automated test opens a robot.
+the app's event wiring with DOM doubles, including virtual movement and
+explicitly confirmed movement through a mocked HID device. No automated test
+opens a physical robot.
 
 See the [protocol specification](../../docs/protocol/README.md) and
 [robot safety guidance](../../docs/protocol/safety.md).

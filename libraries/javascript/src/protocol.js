@@ -160,8 +160,8 @@ export function decodePositionResponse(packet, ids, model, options = {}) {
   return requested.map(id => ({ id, position: positions[id] }));
 }
 
-// These pure encoders are exercised by conformance tests. The initial
-// controller API deliberately exposes no physical motion or torque commands.
+// These pure encoders are exercised by conformance tests. The Controller
+// exposes only explicitly armed movement; torque and action groups remain offline.
 export function encodeMoveRequest(positions, durationMs, model) {
   require(Array.isArray(positions) && Array.from(positions).every(p => p && typeof p === "object"),
     "invalid-payload");

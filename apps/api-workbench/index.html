@@ -19,7 +19,7 @@
     <nav aria-label="Documentation">
       <a href="../../docs/protocol/README.md">Protocol</a>
       <a href="../../libraries/javascript/README.md">SDK</a>
-      <span class="version" id="version">v0.1.0</span>
+      <span class="version" id="version">v0.2.0</span>
     </nav>
   </header>
   <main>
@@ -53,7 +53,7 @@
           <h2 id="catalog-title">Commands</h2>
         </div>
         <div id="command-list" class="command-list"></div>
-        <p class="catalog-note">Read commands use the SDK. Encode-only commands never transmit a packet.</p>
+        <p class="catalog-note">Live reads and explicitly armed movements use the SDK. Packet previews never transmit.</p>
       </aside>
       <div class="workspace">
         <section class="panel editor" aria-labelledby="command-title">
@@ -78,6 +78,28 @@
               <button id="preview" type="button">Preview request</button>
             </div>
           </form>
+          <section id="movement-controls" class="movement-controls" aria-labelledby="movement-title" hidden>
+            <div class="panel-heading">
+              <h3 id="movement-title">Movement control</h3>
+              <span id="arm-state" class="mode-tag">Disarmed</span>
+            </div>
+            <p id="motion-note" class="description"></p>
+            <p id="baseline-note" class="motion-baseline"></p>
+            <label id="arm-confirm-label" class="motion-confirm" hidden>
+              <input id="arm-confirm" type="checkbox">
+              <span>I have supported the arm, cleared the working area, selected the correct model, and can immediately cut physical power.</span>
+            </label>
+            <div class="command-actions">
+              <button id="arm-motion" type="button">Arm movement</button>
+              <button id="disarm-motion" type="button" disabled>Disarm</button>
+            </div>
+            <label id="send-confirm-label" class="motion-confirm" hidden>
+              <input id="send-confirm" type="checkbox">
+              <span>I have checked this target and the working area for this individual move.</span>
+            </label>
+            <button id="send-move" type="button" class="physical-send" disabled>Send movement</button>
+            <p id="disarm-note" class="muted">Disarm revokes permission to send further movement; it does not stop an arm already moving.</p>
+          </section>
           <div class="result-area">
             <div class="panel-heading"><h3>Result</h3><span id="result-source" class="muted"></span></div>
             <div id="result" class="result" aria-live="polite"><p class="empty">Run a read or build a packet to see its result.</p></div>

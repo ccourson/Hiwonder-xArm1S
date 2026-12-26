@@ -39,12 +39,13 @@ test("explicit model required and virtual model mismatch rejected", () => {
   assert.throws(() => new Controller({ transport: new VirtualTransport("xarm1s") }), rejects("unknown-model"));
   assert.throws(() => controllerWith(new VirtualTransport("learm")), rejects("model-mismatch"));
 });
-test("connect does not send any command; public API is read-only", async () => {
+test("connect does not send any command; movement starts disarmed", async () => {
   const transport = new ManualTransport();
   const c = controllerWith(transport);
   await c.connect();
   assert.deepEqual(transport.sent, []);
-  assert.equal(c.setPosition, undefined);
+  assert.equal(c.motionArmed, false);
+  await assert.rejects(c.moveServo(1, 510, 1000), rejects("unsupported-motion"));
   assert.equal(c.servoOff, undefined);
   assert.equal(c.beep, undefined);
   await c.disconnect();
@@ -154,10 +155,10 @@ test("explicit disconnect cleans up after failed open", async () => {
   assert.equal(t.state, "closed");
   assert.equal(c.state, "disconnected");
 });
-test("a virtual robot never accepts motion", async () => {
+test("virtual transport accepts movement but still rejects torque release", async () => {
   const transport = new VirtualTransport("xarm1s");
   await transport.open();
-  await assert.rejects(transport.send(p.encodeMoveRequest([{ id: 1, position: 500 }], 1000, "xarm1s")),
-    rejects("unsupported-command"));
+  await transport.send(p.encodeMoveRequest([{ id: 1, position: 500 }], 1000, "xarm1s"));
+  await assert.rejects(transport.send(p.encodeServoOffRequest([1], "xarm1s")), rejects("unsupported-command"));
   await transport.close();
 });

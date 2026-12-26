@@ -15,6 +15,8 @@ export class WebHIDTransport extends Transport {
     this.#hid = hid;
   }
 
+  get motionMode() { return "webhid"; }
+
   static get available() { return Boolean(globalThis.navigator?.hid); }
 
   // Call directly from a user gesture (e.g. the Connect button).

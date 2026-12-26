@@ -1,6 +1,6 @@
 {
   "name": "@chrisbot/xarm-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Browser-native SDK for Hiwonder xArm1S and LeArm controllers",
   "type": "module",

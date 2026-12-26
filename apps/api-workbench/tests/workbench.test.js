@@ -128,7 +128,7 @@ class SpyTransport extends Transport {
   async send(packet) { this.sent.push([...packet]); }
 }
 
-test("no live write path exists for any preview-only command", async () => {
+test("read dispatch rejects all non-read commands and previews never send", async () => {
   const robot = new SpyTransport();
   const wb = new WorkbenchSession();
   await wb.connect({ model: "xarm1s", transport: robot, kind: "hid" });
@@ -180,5 +180,30 @@ test("transport disconnect faults the session; a new read cannot be transmitted"
   assert.equal(wb.state, "faulted");
   await assert.rejects(wb.read("battery"), code("not-connected"));
   assert.equal(robot.sent.length, 1);
+  await wb.disconnect();
+});
+
+test("virtual Workbench arm, move, trace and position read use the SDK", async () => {
+  let clock = 0;
+  const wb = new WorkbenchSession();
+  await wb.connect({ model: "xarm1s", transport: new VirtualTransport("xarm1s", { clock: () => clock }), kind: "virtual" });
+  await assert.rejects(wb.move({ positions: [{ id: 1, position: 550 }], durationMs: 1000 }), code("motion-disarmed"));
+  const armed = await wb.armMotion();
+  assert.equal(armed.mode, "virtual");
+  assert.equal(wb.motionArmed, true);
+  const params = { positions: [{ id: 1, position: 550 }], durationMs: 1000 };
+  wb.preview("move", "xarm1s", params);
+  const result = await wb.move(params);
+  assert.equal(result.delivery, "sent");
+  clock = 1000;
+  assert.deepEqual(await wb.read("positions", { ids: [1] }),
+    { type: "positions", positions: [{ id: 1, position: 550 }] });
+  const packets = wb.trace.entries.filter(entry => entry.bytes);
+  assert.deepEqual(packets.map(entry => [entry.direction, entry.command]), [
+    ["PREVIEW", 3], ["TX", 3], ["TX", 21], ["RX", 21],
+  ]);
+  wb.disarmMotion();
+  assert.equal(wb.motionArmed, false);
+  await assert.rejects(wb.move(params), code("motion-disarmed"));
   await wb.disconnect();
 });

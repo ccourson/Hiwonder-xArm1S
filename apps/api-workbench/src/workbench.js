@@ -1,9 +1,8 @@
 import {
-  Controller, XArmError, getProfile, protocol,
+  Controller, XArmError, getProfile, protocol, motionAvailability, PHYSICAL_MOTION_POLICY,
 } from "../../../libraries/javascript/src/index.js";
 
-// Public command descriptions deliberately separate read operations from
-// commands whose bytes can be explored but must not be transmitted here.
+// Live reads and explicitly armed movement are separate from offline encoding.
 export const COMMANDS = Object.freeze([
   { key: "battery", id: 0x0f, label: "Battery voltage", mode: "read",
     description: "Read the controller's supply voltage. The response contains a 16-bit little-endian millivolt value.",
@@ -12,7 +11,7 @@ export const COMMANDS = Object.freeze([
     description: "Read the raw position of selected servos. The xArm1S returns a record for each requested ID; LeArm has no position feedback.",
     request: "Count, servo IDs", response: "Count, repeated ID + position (u16)" },
   { key: "move", id: 0x03, label: "Move servos", mode: "preview",
-    description: "Build a multi-servo movement packet using the selected model's nominal raw position ranges. This workbench does not transmit motion commands.",
+    description: "Build a servo movement packet using the selected model’s nominal raw ranges. Virtual movement and constrained, explicitly armed xArm1S WebHID tests are available.",
     request: "Count, duration (u16), repeated ID + position (u16)", response: "Not established" },
   { key: "off", id: 0x14, label: "Release servo torque", mode: "preview",
     description: "Build a torque-release packet for selected servo IDs. Releasing torque can allow an arm to fall; this packet is never transmitted here.",
@@ -28,7 +27,11 @@ export const COMMANDS = Object.freeze([
     request: "Group, percent (u16)", response: "Not established" },
 ].map(Object.freeze));
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
+export { PHYSICAL_MOTION_POLICY };
+export function movementMode(model, kind) {
+  return motionAvailability(model, kind === "hid" ? "webhid" : kind);
+}
 
 function require(condition, code, message) {
   if (!condition) throw new XArmError(code, message);
@@ -45,6 +48,9 @@ export function commandAvailability(key, model) {
   const command = commandByKey(key);
   if (key === "positions" && profile.capabilities.servoPositionFeedback === "unsupported") {
     return { mode: "unsupported", reason: "LeArm does not provide position feedback." };
+  }
+  if (key === "move") {
+    return { mode: "preview", reason: "Preview is always offline. Eligible connected robots may also be explicitly armed for movement below." };
   }
   if (command.mode === "preview") {
     const cap = key === "move" ? "servoMove" : key === "off" ? "servoTorqueRelease" : "actionGroups";
@@ -199,6 +205,7 @@ export class TraceTransport {
     this.#record = entry => trace.add({ model, transport: kind, ...entry });
   }
   get model() { return this.#transport.model; }
+  get motionMode() { return this.#transport.motionMode; }
   open() { return this.#transport.open(); }
   close() { return this.#transport.close(); }
   subscribe(listener) {
@@ -215,7 +222,7 @@ export class TraceTransport {
   }
 }
 
-/** All live dispatch is explicitly restricted to the two read-only commands. */
+/** Separate read-only dispatch and explicitly armed movement. */
 export class WorkbenchSession {
   #controller;
   #model;
@@ -225,6 +232,29 @@ export class WorkbenchSession {
   get model() { return this.#model; }
   get kind() { return this.#kind; }
   get lastError() { return this.#controller?.lastError; }
+  get motionMode() { return this.#controller?.motionMode ?? "unsupported"; }
+  get motionArmed() { return this.#controller?.motionArmed ?? false; }
+  get motionBaseline() { return this.#controller?.motionBaseline ?? null; }
+
+  async armMotion(options = {}) {
+    require(this.state === "connected", "not-connected", "Connect first.");
+    const result = await this.#controller.armMotion(options);
+    this.trace.add({ direction: "INFO", model: this.#model, transport: this.#kind,
+      message: result.mode === "controlled" ? "Controlled physical movement armed; baseline captured" : "Virtual movement armed" });
+    return result;
+  }
+
+  disarmMotion() {
+    if (!this.motionArmed) return;
+    this.#controller.disarmMotion();
+    this.trace.add({ direction: "INFO", model: this.#model, transport: this.#kind,
+      message: "Movement authorization revoked (not a stop command)" });
+  }
+
+  async move(parameters) {
+    require(this.state === "connected", "not-connected", "Connect first.");
+    return this.#controller.moveServos(parameters.positions, parameters.durationMs);
+  }
 
   async connect({ model, transport, kind }) {
     require(this.state === "disconnected", "invalid-state", "Disconnect first.");

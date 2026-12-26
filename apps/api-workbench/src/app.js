@@ -4,6 +4,7 @@ import {
 import {
   COMMANDS, VERSION, commandByKey, commandAvailability, defaultParameters,
   commandHex, commandName, hex, hexByte, inspectPacket, PacketTrace, WorkbenchSession,
+  movementMode, PHYSICAL_MOTION_POLICY as MOTION,
 } from "./workbench.js";
 
 const $ = id => document.getElementById(id);
@@ -25,6 +26,9 @@ let commandButtons = [];
 let parameterReader = () => ({});
 let busy = false;
 let lastState = "disconnected";
+let moveRefs = [];
+let moveDuration = null;
+let lastMotionArmed = false;
 
 const trace = new PacketTrace({ onChange(entry) {
   selectedSequence = entry?.sequence ?? null;
@@ -58,7 +62,8 @@ function renderCommandList() {
   commandButtons = [];
   for (const [group, commands] of [
     ["Read operations", COMMANDS.filter(command => command.mode === "read")],
-    ["Packet builder", COMMANDS.filter(command => command.mode === "preview")],
+    ["Movement", COMMANDS.filter(command => command.key === "move")],
+    ["Packet builder", COMMANDS.filter(command => command.mode === "preview" && command.key !== "move")],
   ]) {
     list.append(el("p", "command-group", group));
     for (const command of commands) {
@@ -79,6 +84,10 @@ function renderCommandList() {
 
 function selectCommand(key) {
   if (busy) return;
+  if (selectedKey === "move" && key !== "move") {
+    session.disarmMotion();
+    $("arm-confirm").checked = $("send-confirm").checked = false;
+  }
   selectedKey = key;
   for (const { key: item, button } of commandButtons) button.setAttribute("aria-pressed", String(key === item));
   renderCommand();
@@ -111,6 +120,8 @@ function renderParameters(key, availability) {
   const container = $("parameter-fields");
   container.replaceChildren();
   parameterReader = () => ({});
+  moveRefs = [];
+  moveDuration = null;
   if (availability.mode === "unsupported") {
     container.append(el("p", "empty", availability.reason));
     return;
@@ -128,6 +139,8 @@ function renderParameters(key, availability) {
     parameterReader = () => ({ ids: refs.filter(ref => ref.input.checked).map(ref => ref.id) });
   } else if (key === "move") {
     const duration = numberField("Duration (ms)", "duration", defaults.durationMs, 0, 65535);
+    moveDuration = duration.input;
+    duration.input.addEventListener("input", resetSendConfirmation);
     container.append(duration.label);
     const grid = el("div", "servo-grid");
     const refs = profile.servoIds.map(id => {
@@ -137,14 +150,25 @@ function renderParameters(key, availability) {
       // The label is explicit and uses a unique accessible name per servo.
       pos.input.setAttribute("aria-label", "Servo " + id + " raw position");
       pos.input.disabled = !servo.input.checked;
-      servo.input.addEventListener("change", () => { pos.input.disabled = !servo.input.checked; });
+      servo.input.addEventListener("change", () => {
+        if (session.motionMode === "controlled" && session.motionArmed && servo.input.checked) {
+          for (const ref of moveRefs) {
+            if (ref.id !== id) { ref.enabled.checked = false; ref.position.disabled = true; }
+          }
+        }
+        pos.input.disabled = !servo.input.checked;
+        resetSendConfirmation();
+      });
+      pos.input.addEventListener("input", resetSendConfirmation);
       const row = el("div", "servo-row");
       const number = el("div", "servo-number");
-      number.append(pos.label, el("small", "", "Nominal range: " + min + "–" + max));
+      const range = el("small", "", "Nominal range: " + min + "–" + max);
+      number.append(pos.label, range);
       row.append(servo.label, number);
       grid.append(row);
-      return { id, enabled: servo.input, position: pos.input };
+      return { id, enabled: servo.input, position: pos.input, range, min, max };
     });
+    moveRefs = refs;
     container.append(grid);
     parameterReader = () => ({
       durationMs: Number(duration.input.value),
@@ -152,6 +176,7 @@ function renderParameters(key, availability) {
         id: ref.id, position: Number(ref.position.value),
       })),
     });
+    applyMotionConstraints(true);
   } else if (key === "run" || key === "speed") {
     const group = numberField("Action group (u8)", "group", defaults.group, 0, 255);
     const field = key === "run" ? "repetitions" : "percent";
@@ -168,6 +193,7 @@ function renderParameters(key, availability) {
 }
 
 function renderCommand() {
+  $("send-confirm").checked = false;
   const command = commandByKey(selectedKey);
   const availability = commandAvailability(selectedKey, model());
   text("command-code", commandHex(command.id));
@@ -175,7 +201,8 @@ function renderCommand() {
   text("command-description", command.description);
   text("request-format", command.request);
   text("response-format", command.response);
-  text("command-mode", { read: "Read only", preview: "Encode only", unsupported: "Unsupported" }[availability.mode]);
+  text("command-mode", selectedKey === "move" ? "Controlled movement" :
+    { read: "Read only", preview: "Encode only", unsupported: "Unsupported" }[availability.mode]);
   $("command-mode").className = "mode-tag " + availability.mode;
   text("command-note", availability.reason);
   $("command-note").className = "notice " + availability.mode;
@@ -189,6 +216,71 @@ function transportAvailable() {
   if (mode() === "virtual") return true;
   return Boolean(globalThis.isSecureContext) && (mode() === "hid"
     ? WebHIDTransport.available : WebSerialTransport.available);
+}
+
+function resetSendConfirmation() {
+  $("send-confirm").checked = false;
+  syncMotionControls();
+}
+
+function applyMotionConstraints(resetTargets = false) {
+  if (!moveDuration) return;
+  const baseline = session.motionArmed && session.motionMode === "controlled"
+    ? new Map(session.motionBaseline.map(({ id, position }) => [id, position])) : null;
+  moveDuration.min = String(baseline ? MOTION.minDurationMs : session.motionArmed ? 1 : 0);
+  moveDuration.max = String(baseline ? MOTION.maxDurationMs : 65535);
+  if (baseline && resetTargets) moveDuration.value = "2000";
+  if (session.motionArmed && !baseline && Number(moveDuration.value) < 1) moveDuration.value = "1000";
+  for (const ref of moveRefs) {
+    const base = baseline?.get(ref.id);
+    const min = base === undefined ? ref.min : Math.max(ref.min, base - MOTION.maxFromArmPosition);
+    const max = base === undefined ? ref.max : Math.min(ref.max, base + MOTION.maxFromArmPosition);
+    ref.position.min = String(min);
+    ref.position.max = String(max);
+    ref.range.textContent = (baseline ? "Armed envelope: " : "Nominal range: ") + min + "–" + max;
+    if (baseline && resetTargets) {
+      ref.position.value = String(base);
+      ref.enabled.checked = ref.id === moveRefs[0].id;
+    }
+    ref.position.disabled = !ref.enabled.checked;
+  }
+}
+
+function syncMotionControls() {
+  const visible = selectedKey === "move";
+  const armed = session.motionArmed;
+  const connected = session.state === "connected";
+  const support = connected ? session.motionMode : movementMode(model(), mode());
+  const physical = support === "controlled";
+  $("movement-controls").hidden = !visible;
+  if (visible && lastMotionArmed !== armed) {
+    applyMotionConstraints(armed);
+    $("arm-confirm").checked = $("send-confirm").checked = false;
+  }
+  lastMotionArmed = armed;
+  if (!visible) return;
+  text("arm-state", armed ? "Armed" : "Disarmed");
+  $("arm-state").className = "mode-tag " + (armed ? "preview" : "");
+  text("motion-note", support === "unsupported"
+    ? "Live movement is unavailable for this model/transport. Build an offline packet instead."
+    : physical
+      ? "Experimental xArm1S WebHID only: one servo, at most ±20 raw units from the arming position and fresh feedback, 1000–5000 ms. These software restrictions do not guarantee safe physical travel."
+      : "Virtual movement supports one or more servos. Positions change over the requested duration; no physics or mechanical limits are simulated.");
+  const baseline = armed ? session.motionBaseline : null;
+  text("baseline-note", baseline
+    ? "Armed baseline: " + baseline.map(({ id, position }) => id + "=" + position).join(" · ")
+    : "");
+  $("arm-confirm-label").hidden = !physical || armed;
+  $("arm-confirm").disabled = busy || !connected || armed;
+  $("arm-motion").disabled = busy || !connected || armed || support === "unsupported" ||
+    (physical && !$("arm-confirm").checked);
+  $("disarm-motion").disabled = busy || !armed;
+  $("send-confirm-label").hidden = !physical || !armed;
+  $("send-confirm").disabled = busy || !connected || !armed || !physical;
+  $("send-move").disabled = busy || !connected || !armed || support === "unsupported" ||
+    (physical && !$("send-confirm").checked);
+  text("send-move", physical ? "Send physical movement" : "Send virtual movement");
+  $("send-move").className = physical ? "physical-send" : "primary virtual-send";
 }
 
 function syncControls() {
@@ -208,6 +300,7 @@ function syncControls() {
   text("preview", availability.mode === "preview" ? "Build packet" : "Preview request");
   $("preview").className = availability.mode === "preview" ? "primary" : "";
   for (const { button } of commandButtons) button.disabled = busy;
+  syncMotionControls();
   if (!busy && state === "faulted" && lastState !== "faulted") {
     emptyResult("Connection fault. Disconnect before reconnecting.");
     setMessage(session.lastError?.message ?? "Connection fault.", true);
@@ -255,6 +348,20 @@ function showReading(result) {
     $("result").replaceChildren(table(["Servo ID", "Raw position"],
       result.positions.map(position => [position.id, position.position])));
   }
+}
+
+function showMotionResult(result) {
+  text("result-source", result.mode === "virtual" ? "Virtual motion" : "Hardware readback");
+  const observed = new Map((result.observedPositions ?? []).map(({ id, position }) => [id, position]));
+  const headers = result.observedPositions ? ["Servo", "Target", "Readback"] : ["Servo", "Target"];
+  const rows = result.targets.map(({ id, position }) => result.observedPositions
+    ? [id, position, observed.get(id)] : [id, position]);
+  const note = result.mode === "virtual"
+    ? "Virtual packet accepted. Read positions after the requested duration (xArm1S only)."
+    : result.withinTolerance && result.motionArmed
+      ? "Host write completed; readback within the 5-unit test tolerance. Not a motion-completion acknowledgement."
+      : "Host write completed; inspect readback. Movement authorization was revoked.";
+  $("result").replaceChildren(table(headers, rows), el("p", "empty", note));
 }
 
 function showPreview(entry) {
@@ -412,6 +519,42 @@ $("preview").addEventListener("click", () => {
     showPreview(entry);
     setMessage("Packet encoded locally. Nothing was sent.");
   }, "offline");
+});
+$("arm-confirm").addEventListener("change", syncMotionControls);
+$("send-confirm").addEventListener("change", syncMotionControls);
+$("arm-motion").addEventListener("click", () => perform(async () => {
+  const result = await session.armMotion({ confirmPhysical: $("arm-confirm").checked });
+  applyMotionConstraints(true);
+  setMessage(result.mode === "controlled"
+    ? "Baseline captured. Choose one servo and adjust its target slightly; no movement was sent."
+    : "Virtual movement armed. Choose target positions and send explicitly.");
+}));
+$("disarm-motion").addEventListener("click", () => {
+  session.disarmMotion();
+  $("arm-confirm").checked = $("send-confirm").checked = false;
+  applyMotionConstraints(false);
+  setMessage("Movement disarmed. This does not stop prior commands.");
+  syncControls();
+});
+$("send-move").addEventListener("click", () => {
+  if (!session.motionArmed) return;
+  if (session.motionMode === "controlled" && !$("send-confirm").checked) return;
+  const params = parameters();
+  if (params === null) return;
+  $("send-confirm").checked = false;
+  return perform(async () => {
+    emptyResult("Sending movement…");
+    try {
+      const result = await session.move(params);
+      showMotionResult(result);
+      setMessage(result.mode === "virtual" ? "Virtual movement command sent." :
+        result.motionArmed ? "Physical command sent and readback received." :
+          "Readback requires review. Movement disarmed.", result.mode === "controlled" && !result.motionArmed);
+    } catch (error) {
+      emptyResult("Movement did not return a confirmed result. Review the trace; do not retry an uncertain command.");
+      throw error;
+    }
+  });
 });
 $("model").addEventListener("change", () => {
   renderCommandList();

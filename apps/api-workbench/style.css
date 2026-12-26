@@ -177,3 +177,15 @@ footer { display: flex; justify-content: space-between; gap: 12px; color: var(--
   .check-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .brand h1 { font-size: 1.15rem; }
 }
+
+.movement-controls { margin-top: 20px; border: 1px solid var(--line); background: var(--panel-alt); border-radius: 9px; padding: 13px; }
+.movement-controls .description { font-size: .82rem; margin: 8px 0 10px; }
+.movement-controls .command-actions { margin-top: 10px; }
+.motion-confirm { display: flex; gap: 9px; align-items: flex-start; font-size: .8rem; color: var(--ink); padding: 9px 0; }
+.motion-confirm input { flex: none; margin-top: 3px; }
+.motion-baseline { margin: 6px 0; font: .77rem/1.5 ui-monospace, monospace; color: var(--code); overflow-wrap: anywhere; }
+.motion-baseline:empty { display: none; }
+.physical-send { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); width: 100%; margin-top: 9px; }
+.physical-send:hover:not(:disabled) { border-color: var(--warn); background: var(--warn-bg); filter: brightness(.95); }
+#disarm-note { margin-bottom: 0; }
+.virtual-send { width: 100%; margin-top: 9px; }
