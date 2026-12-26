@@ -279,3 +279,47 @@ test("virtual malformed multi-servo packet cannot partially change positions", a
   assert.equal(await c.getPosition(1), 500);
   await c.disconnect();
 });
+
+test("virtual snapshot samples shared interpolation without protocol traffic", async () => {
+  let now = 0, emitted = 0;
+  const t = new VirtualTransport("xarm1s", { clock: () => now });
+  const c = newController(t);
+  t.subscribe(() => emitted++);
+  assert.throws(() => t.snapshot());
+  await c.connect();
+  await c.armMotion();
+  await c.moveServos([{ id: 1, position: 600 }, { id: 6, position: 400 }], 1000);
+  now = 250;
+  const snapshot = t.snapshot();
+  assert.equal(snapshot.moving, true);
+  assert.equal(snapshot.positions[0].position, 525);
+  assert.equal(snapshot.positions[5].position, 475);
+  assert.equal(emitted, 0);
+  snapshot.positions[0].position = 0;
+  assert.equal(t.snapshot().positions[0].position, 525);
+  assert.deepEqual(await c.getPositions(), t.snapshot().positions);
+  assert.equal(emitted, 1);
+  now = 1000;
+  assert.equal(t.snapshot().moving, false);
+  assert.equal(t.snapshot().positions[0].position, 600);
+  await c.disconnect();
+  assert.throws(() => t.snapshot());
+});
+
+test("virtual LeArm snapshot is simulator state, not a supported position read", async () => {
+  let now = 0, emitted = 0;
+  const t = new VirtualTransport("learm", { clock: () => now });
+  const c = newController(t, "learm");
+  t.subscribe(() => emitted++);
+  await c.connect(); await c.armMotion();
+  await c.moveServo(1, 2200, 1000);
+  now = 500;
+  assert.equal(t.snapshot().positions[0].position, 2100);
+  assert.equal(t.snapshot().moving, true);
+  await assert.rejects(c.getPosition(1), code("unsupported-command"));
+  assert.equal(emitted, 0);
+  now = 1000;
+  assert.equal(t.snapshot().positions[0].position, 2200);
+  assert.equal(t.snapshot().moving, false);
+  await c.disconnect();
+});

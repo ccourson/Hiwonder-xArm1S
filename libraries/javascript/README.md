@@ -1,6 +1,6 @@
 # xArm JavaScript SDK
 
-**Version 0.2.0 — explicitly armed servo movement**
+**Version 0.2.1 — explicitly armed servo movement and virtual state snapshots**
 
 Browser-native JavaScript ES modules for the Hiwonder xArm1S and LeArm.
 No backend, transpiler, bundler or runtime npm dependencies are required.
@@ -10,6 +10,16 @@ Chris Forth and future virtual robot experiments. This release provides battery-
 for xArm1S, virtual servo movement, and experimental controlled xArm1S WebHID
 movement. The LeArm has no position feedback; physical LeArm and WebSerial
 movement are not enabled.
+
+## Virtual state snapshots (v0.2.1)
+
+When a `VirtualTransport` is open, `transport.snapshot()` returns a fresh
+`{ positions: [{ id, position }, ...], moving: boolean }` sampled at one instant
+from its existing interpolator. This is a simulator-only observation API for
+visualization; it transmits and emits no protocol packets. It is available
+for both virtual models, including LeArm. It does **not** add a servo feedback
+command to the LeArm protocol, provide hardware measurements, or authorize
+movement. Physical transports do not expose this method.
 
 ## Quick start
 

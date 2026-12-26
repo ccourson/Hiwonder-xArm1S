@@ -1,9 +1,9 @@
 import {
-  Controller, XArmError, getProfile, motionAvailability,
+  Controller, XArmError, getProfile, motionAvailability, VirtualTransport,
 } from "../../../libraries/javascript/src/index.js";
 import { validateTargets, validateDuration } from "./project.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export function studioMotionMode(model, kind) {
   return motionAvailability(model, kind === "hid" ? "webhid" : kind);
 }
@@ -27,6 +27,7 @@ export function waitDuration(ms, signal) {
 /** App-level wrapper: explicit reads/moves, virtual-only sequence execution. */
 export class StudioSession {
   #controller;
+  #transport;
   #kind;
   #model;
   #busy = false;
@@ -54,10 +55,17 @@ export class StudioSession {
   }
   #connected() { require(this.state === "connected", "not-connected", "Connect a robot first."); }
 
+  /** A simulator-only observation path. Never calls getPositions or sends a packet. */
+  virtualSnapshot() {
+    if (this.state !== "connected" || !(this.#transport instanceof VirtualTransport)) return null;
+    return this.#transport.snapshot();
+  }
+
   async connect({ model, kind, transport }) {
     require(this.state === "disconnected", "invalid-state", "Disconnect first.");
     return this.#exclusive(async () => {
       this.#controller = new Controller({ model, transport });
+      this.#transport = transport;
       this.#model = model;
       this.#kind = kind;
       await this.#controller.connect();

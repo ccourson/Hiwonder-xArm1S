@@ -7,4 +7,4 @@ export { VirtualTransport } from "./transports/virtual.js";
 export { Transport } from "./transports/base.js";
 export * as protocol from "./protocol.js";
 export { PHYSICAL_MOTION_POLICY, motionAvailability } from "./motion.js";
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";

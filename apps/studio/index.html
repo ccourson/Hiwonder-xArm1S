@@ -16,7 +16,7 @@
     <nav aria-label="Project navigation">
       <a href="../api-workbench/">API Workbench</a>
       <a href="../../docs/protocol/README.md">Protocol</a>
-      <span id="version" class="version">v0.1.0</span>
+      <span id="version" class="version">v0.2.0</span>
     </nav>
   </header>
   <main>
@@ -65,6 +65,38 @@
           <button id="send" class="primary send" type="button" disabled>Send selected targets</button>
           <p class="subtle" id="motion-result" aria-live="polite">Editing a target never moves a robot automatically.</p>
         </section>
+      </section>
+      <section class="panel viewer-panel" aria-labelledby="viewer-title">
+        <div class="panel-heading"><div><h2 id="viewer-title">3D pose viewer</h2><p class="subtle">Illustrative geometry · not a mechanical simulation</p></div></div>
+        <div class="viewer-mode-row">
+          <label>Display<select id="viewer-mode"><option value="target">Draft targets</option><option id="viewer-virtual-option" value="virtual" disabled>Virtual state</option><option id="viewer-feedback-option" value="feedback" disabled>Last position feedback</option><option id="viewer-compare-option" value="compare" disabled>Compare with targets</option></select></label>
+          <label class="check-label"><input type="checkbox" id="viewer-labels" checked> Joint labels</label>
+        </div>
+        <div class="viewer-stage">
+          <canvas id="robot-canvas" tabindex="0" aria-label="Interactive schematic 3D robot pose. Arrow keys orbit, Shift plus arrow keys pan, plus and minus zoom, Home resets view. Click joint markers to inspect.">3D canvas unavailable. Use joint controls and pose values instead.</canvas>
+          <div class="viewer-legend"><span><i class="legend-solid"></i> Solid pose</span><span id="viewer-overlay-legend" hidden><i class="legend-target"></i> Target overlay</span></div>
+        </div>
+        <div class="viewer-toolbar" aria-label="Camera controls">
+          <button class="small" id="viewer-iso" type="button">Reset</button>
+          <button class="small" id="viewer-front" type="button">Front</button>
+          <button class="small" id="viewer-side" type="button">Side</button>
+          <button class="small" id="viewer-top" type="button">Top</button>
+          <span class="spacer"></span>
+          <button class="small" id="viewer-zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button class="small" id="viewer-zoom-in" type="button" aria-label="Zoom in">+</button>
+        </div>
+        <p id="viewer-status" class="viewer-status">Draft targets · no command sent by editing</p>
+        <p class="subtle viewer-help">Drag to orbit · Shift-drag to pan · Scroll to zoom</p>
+        <div class="viewer-inspect"><select id="viewer-joint" aria-label="Inspect display joint"><option value="">Inspect joint…</option></select><p id="viewer-inspection" class="subtle">Select a joint to inspect it.</p></div>
+        <details class="calibration">
+          <summary>Display calibration</summary>
+          <p class="subtle">The default joint mapping and upright xArm1S neutral pose are confirmed. Other angles, directions and link lengths remain illustrative. These settings never change robot commands or safety limits.</p>
+          <div class="calibration-table"><table><thead><tr><th>Joint</th><th>Servo</th><th>Center</th><th>Sign</th><th>°/raw</th><th>At center °</th></tr></thead><tbody id="calibration-joints"></tbody></table></div>
+          <p class="subtle">Link lengths (arbitrary display units)</p>
+          <div id="calibration-lengths" class="calibration-lengths"></div>
+          <div class="button-pair"><button class="small" id="calibration-apply" type="button">Apply display settings</button><button class="small" id="calibration-reset" type="button">Restore defaults</button></div>
+          <p id="calibration-status" class="subtle" role="status"></p>
+        </details>
       </section>
       <div class="right-rail">
         <section class="panel pose-panel" aria-labelledby="poses-title">

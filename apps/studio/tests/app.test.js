@@ -45,11 +45,18 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
     }
   };
   const hid = new EventTarget(); hid.requestDevice = async () => [device];
-  const saved = new Map();
+  const saved = new Map(), frames = [];
+  const ctx = new Proxy({ measureText: value => ({width:value.length*6}),
+    createLinearGradient: () => ({addColorStop(){}}) }, {get:(o,k)=>o[k]??(()=>{})});
+  Object.assign(elements["robot-canvas"], {clientWidth:480,clientHeight:360,width:0,height:0,getContext:()=>ctx});
+  const render = () => {
+    // Tests invoke this when the simulator is idle, so only one frame is needed.
+    let count=0;while(frames.length&&count++<4)frames.shift()();
+  };
   const replacements = {
     document: { getElementById: id => elements[id], createElement: tag => new Element(tag), body: new Element("body") },
     navigator: { hid }, isSecureContext: true, localStorage: { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) },
-    setInterval: () => 1, confirm: () => true,
+    setInterval: () => 1, requestAnimationFrame: cb => { frames.push(cb); return frames.length; }, confirm: () => true,
   };
   const descriptors = Object.fromEntries(Object.keys(replacements).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   for (const [key, value] of Object.entries(replacements)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -61,6 +68,9 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
   try {
     await import("../src/app.js");
     assert.equal(elements.joints.children.length, 6);
+    render();
+    assert.match(elements["viewer-status"].textContent,/Draft targets/);
+    assert.equal(elements["viewer-virtual-option"].disabled,true);
     assert.equal(elements.send.disabled, true);
     await save("Home");
     await elements["add-step"].click();
@@ -68,6 +78,9 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
     assert.match(elements["sequence-count"].textContent, /2 steps/);
     assert.equal(saved.size, 1);
     await elements.connect.click();
+    render();
+    assert.equal(elements["viewer-mode"].value,"compare");
+    assert.match(elements["viewer-status"].textContent,/Virtual state/);
     await elements["read-battery"].click(); assert.match(elements.battery.textContent, /7.655/);
     await elements["read-positions"].click();
     assert.match(elements.joints.textContent, /500/);
@@ -77,6 +90,10 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
     assert.match(elements["sequence-status"].textContent, /Completed · 2\/2/);
     assert.match(elements["arm-state"].textContent, /Disarmed/);
     assert.match(elements.joints.children[0].textContent, /520/);
+    render();
+    elements["viewer-mode"].value="virtual";await elements["viewer-mode"].change();render();
+    elements["viewer-joint"].value="gripper";await elements["viewer-joint"].change();render();
+    assert.match(elements["viewer-inspection"].textContent,/S1.*520 raw/);
     await elements.disconnect.click();
     elements.model.value = "learm"; await elements.model.change();
     assert.equal(joint(1).value, "2000");
@@ -84,6 +101,9 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
     await elements.connect.click();
     assert.equal(elements["read-positions"].disabled, true);
     assert.equal(elements["capture-pose"].disabled, true);
+    assert.equal(elements["viewer-feedback-option"].disabled,true);
+    elements["viewer-mode"].value="virtual";await elements["viewer-mode"].change();render();
+    assert.match(elements["viewer-status"].textContent,/Simulator state/);
     await elements.disconnect.click();
     elements.model.value = "xarm1s"; await elements.model.change();
     assert.match(elements["pose-count"].textContent, /2 saved/);
@@ -93,6 +113,14 @@ test("Studio UI wiring: offline drafts, virtual sequences, model separation and 
     assert.equal(elements.arm.disabled, true);
     elements["arm-confirm"].checked = true; await elements["arm-confirm"].change(); await elements.arm.click();
     assert.deepEqual(device.writes, [0x15]);
+    elements["viewer-mode"].value="feedback";await elements["viewer-mode"].change();render();
+    assert.match(elements["viewer-status"].textContent,/Last device feedback/);
+    const direction=find(elements["calibration-joints"], e=>e.attributes["aria-label"]==="Base yaw direction");
+    direction.value="-1";await elements["calibration-apply"].click();render();
+    assert.match(elements["calibration-status"].textContent,/applied and saved locally/);
+    assert.equal(saved.size,2);
+    await elements["viewer-top"].click();render();
+    assert.deepEqual(device.writes,[0x15]); // visualization and calibration never transmit
     assert.equal(joint(1).value, "548");
     assert.equal(joint(1).min, "528"); assert.equal(joint(1).max, "568");
     assert.equal(elements.play.disabled, true);

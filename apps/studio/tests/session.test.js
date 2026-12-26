@@ -79,3 +79,30 @@ test("physical sequence and unconfirmed movement cannot send packets", async () 
   assert.equal(studioMotionMode("learm", "hid"), "unsupported");
   assert.equal(studioMotionMode("xarm1s", "serial"), "unsupported");
 });
+
+test("Studio exposes read-only simulator snapshots for both profiles, never physical", async () => {
+  for (const model of ["xarm1s", "learm"]) {
+    const { session, advance } = await virtual(model);
+    await session.armMotion();
+    const initial = session.virtualSnapshot().positions[0].position;
+    await session.move([{ id: 1, position: initial+100 }], 1000);
+    advance(500);
+    assert.equal(session.virtualSnapshot().positions[0].position, initial+50);
+    assert.equal(session.virtualSnapshot().moving, true);
+    advance(500);
+    assert.equal(session.virtualSnapshot().positions[0].position, initial+100);
+    assert.equal(session.virtualSnapshot().moving, false);
+    await session.disconnect();
+    assert.equal(session.virtualSnapshot(), null);
+  }
+  class Physical extends Transport {
+    get motionMode() { return "webhid"; }
+    async open(){ this.state="open"; }
+    async close(){ this.state="closed"; }
+    async send(){ throw new Error("Snapshot must never send"); }
+  }
+  const session=new StudioSession();
+  await session.connect({model:"xarm1s",kind:"hid",transport:new Physical()});
+  assert.equal(session.virtualSnapshot(), null);
+  await session.disconnect();
+});

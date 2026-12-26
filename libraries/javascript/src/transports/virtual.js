@@ -44,6 +44,17 @@ export class VirtualTransport extends Transport {
     return value;
   }
 
+  /** Internal simulated positions for visualization, not a protocol read.
+   * Works for both virtual profiles, including LeArm (which has no feedback).
+   * Returns copies sampled at one instant; never emits a packet.
+   */
+  snapshot() {
+    this.assertOpen();
+    const now = this.#clock();
+    const positions = getProfile(this.#model).servoIds.map(id => ({ id, position: this.#sample(id, now) }));
+    return { positions, moving: this.#moves.size > 0 };
+  }
+
   async open() { this.assertClosed(); this.state = "open"; }
   async close() { this.state = "closed"; }
 

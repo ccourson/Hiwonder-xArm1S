@@ -4,6 +4,7 @@ import {
 } from "../../../libraries/javascript/src/index.js";
 import { StudioProject, defaultTargets, validateTargets, validateDuration, loadProjects, saveProjects } from "./project.js";
 import { StudioSession, studioMotionMode, waitDuration, VERSION } from "./session.js";
+import { mountViewer } from "./viewer/panel.js";
 
 const $ = id => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -32,6 +33,15 @@ let wasArmed = false;
 let priorState = "disconnected";
 let jointRefs = new Map();
 let editButtons = [];
+const viewer = mountViewer({
+  model,
+  targets: () => [...targets].map(([id, position]) => ({id, position})),
+  feedback: () => [...observed].map(([id, position]) => ({id, position})),
+  feedbackKind: () => session.kind,
+  virtualSnapshot: () => session.virtualSnapshot(),
+  virtualAvailable: () => session.state === "connected" && session.motionMode === "virtual",
+  storage,
+});
 
 text("version", "v" + VERSION);
 text("sdk-version", "v" + SDK_VERSION);
@@ -147,6 +157,7 @@ function syncJoints() {
     ? "LeArm has no servo position feedback."
     : feedbackTime ? "Last " + (session.kind === "virtual" ? "virtual" : "device") + " feedback: " + feedbackTime.toLocaleTimeString()
       : "No position feedback yet.");
+  viewer.refresh();
 }
 function syncControls() {
   const connected = session.state === "connected";
@@ -311,7 +322,7 @@ $("model").addEventListener("change", () => {
   targets = new Map(defaultTargets(model()).map(p => [p.id, p.position]));
   $("pose-name").value = "";
   $("arm-confirm").checked = false; confirmedReset();
-  clearFeedback(); resetSequenceStatus(); renderJoints(); renderProject();
+  clearFeedback(); viewer.modelChanged(); resetSequenceStatus(); renderJoints(); renderProject();
 });
 $("transport").addEventListener("change", () => {
   $("arm-confirm").checked = false; confirmedReset(); syncControls();
@@ -324,7 +335,7 @@ $("connect").addEventListener("click", () => perform(async () => {
   const transport = selectedKind === "hid" ? await WebHIDTransport.request()
     : selectedKind === "serial" ? await WebSerialTransport.request() : new VirtualTransport(selectedModel);
   await session.connect({ model: selectedModel, kind: selectedKind, transport });
-  clearFeedback();
+  clearFeedback(); viewer.connected();
   $("arm-confirm").checked = false; confirmedReset();
   message("Connected. No movement was sent.");
 }));
@@ -388,7 +399,9 @@ $("send").addEventListener("click", () => {
           " · " + (result.withinTolerance ? "within tolerance" : "outside tolerance") +
           " · " + (result.motionArmed ? "armed" : "disarmed"));
       } else {
+        viewer.refresh(); // sample actual virtual motion; no extra protocol reads
         await waitDuration(durationMs, new AbortController().signal);
+        viewer.refresh();
         if (session.feedbackSupported) setFeedback(await session.readPositions());
         text("motion-result", "Virtual movement sent and duration elapsed." +
           (session.feedbackSupported ? " Feedback updated." : " Feedback unavailable for LeArm."));

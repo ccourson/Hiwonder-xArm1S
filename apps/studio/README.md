@@ -1,6 +1,6 @@
 # xArm Studio
 
-**Version 0.1.0** · First graphical control and motion programming application.
+**Version 0.2.0** · Graphical robot control, motion programming and interactive 3D pose visualization.
 
 Studio uses the same JavaScript SDK and robot profiles as [API Workbench](../api-workbench/).
 It is intentionally a static browser application with no build step, backend, or additional
@@ -38,6 +38,70 @@ and an explicit device selection.
 The virtual robot interpolates raw positions over time; it is not a mechanical or collision
 simulator. The LeArm profile uses its own nominal raw pulse ranges, and neither a physical
 nor a virtual LeArm provides servo position feedback. Its saved targets are not measurements.
+
+## Interactive 3D pose viewer
+
+Select a model and use the **Display** menu:
+
+| Display | Meaning |
+| --- | --- |
+| Draft targets | Schematic pose corresponding to the editable raw targets; no connection required. |
+| Virtual state | The connected virtual transport's internal state, including in-flight interpolated movement. |
+| Last position feedback | The last complete position read (xArm1S only), whether simulated protocol feedback or physical device feedback. |
+| Compare with targets | Solid virtual state or last complete feedback, plus a dashed draft-target overlay. |
+
+Connecting a virtual robot starts in comparison mode. Change a slider or load a pose
+to preview the new target without moving the robot. Arm and send or play a sequence to
+see the solid virtual robot move toward the target. The renderer samples the same
+interpolation used by the virtual transport, not a second animation timeline. It does
+not send position requests on each frame. LeArm virtual state is available even though
+LeArm has no servo-feedback command; it is explicitly labeled simulator state.
+
+Drag to orbit, Shift-drag (or right/middle drag) to pan, and scroll to zoom. Use
+**Reset**, **Front**, **Side**, **Top**, and the zoom buttons to change the camera.
+The canvas also supports arrow keys to orbit, Shift+arrows to pan, plus/minus to zoom,
+and Home to reset. Click joint markers or choose an inspection item to highlight
+its role and show the raw value and illustrative angle. These actions cannot change
+the movement selection or transmit commands.
+
+The two models use separate original schematic geometry and the maintainer-confirmed
+default servo mapping:
+
+| Servo | Display joint |
+| --- | --- |
+| 1 | Gripper |
+| 2 | Wrist roll |
+| 3 | Wrist pitch |
+| 4 | Elbow |
+| 5 | Shoulder |
+| 6 | Base yaw |
+
+The maintainer also confirmed that an xArm1S with all six raw positions at
+500 stands straight upright, with the gripper half open. Its default display
+calibration therefore sets all five rotational joints to zero at 500, and the
+gripper to the midpoint of its illustrative 0–48 degree opening scale. The
+LeArm neutral pose is still illustrative and unchanged.
+
+Other angle conversions, joint directions, gripper aperture and link dimensions
+are **not hardware-calibrated**. In **Display calibration**, adjust a role's servo ID, raw center,
+direction, degrees per raw unit, illustrative angle at center, and the three link
+lengths in arbitrary display units. Each role must use a unique servo ID. The visual
+gripper opening is limited to 0–48 display degrees; this is not a physical limit.
+The raw position scale for LeArm is illustrative rather than a measured angle
+conversion. Apply or restore the display settings separately for each model. Settings
+are stored locally under a viewer-specific key, independent of pose projects; they
+are not included in the existing project JSON. This release does not change the
+project format or motion authorization policy. If a display calibration was saved
+before the xArm1S neutral-pose correction, select xArm1S and use **Restore defaults**
+to adopt the corrected calibration; this resets the selected model's custom display
+settings only (not saved poses or sequences).
+
+The Canvas renderer performs genuine 3D rigid transforms and perspective projection
+with shaded mesh faces, without external assets, WebGL, or runtime dependencies. It
+renders on demand and animates while the selected virtual state is moving. It is
+a schematic educational pose display, not measured CAD, physics, collision detection,
+inverse kinematics, or safety equipment. Never use it to infer physical clearance,
+actual joint limits, or a safe robot position.
 
 ## Poses and sequences
 
@@ -88,14 +152,15 @@ npm --prefix apps/studio test
 ```
 
 Tests cover project validation, model isolation, JSON round trips, sequencing and stopping,
-motion authorization, and the browser-script event wiring using mock DOM and transport
-objects. Real browser layout, device permissions, and mechanical behavior require manual
-testing.
+motion authorization, 3D joint transforms, camera projection, source isolation, calibration
+validation and persistence, simulator snapshot interpolation, rendering and browser-script
+event wiring using mock DOM, canvas and transport objects. Real browser layout,
+device permissions, and mechanical behavior require manual testing.
 
 ## Next development milestones
 
-- Joint calibration and model-specific mechanical limits.
-- A visual robot representation with a documented joint mapping.
+- Physically verify the assumed servo-to-joint mapping, joint direction and measured geometry.
+- Determine model-specific mechanical limits independently of display calibration.
 - Hardware verification of additional movement commands before enabling physical
   sequence playback.
 - Gamepad input, action groups, and Forth integration through the shared SDK.
