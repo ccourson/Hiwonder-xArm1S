@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>xArm SDK — Battery voltage</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Hiwonder xArm1S / LeArm</p>
+      <h1>Battery voltage</h1>
+      <p>Connect a physical robot or a virtual controller. This example sends only read-only battery requests.</p>
+    </header>
+    <section class="panel" aria-labelledby="connection-heading">
+      <div class="section-head">
+        <h2 id="connection-heading">Connection</h2>
+        <span id="status" role="status">Disconnected</span>
+      </div>
+      <div class="fields">
+        <label>Robot model
+          <select id="model">
+            <option value="xarm1s">xArm1S</option>
+            <option value="learm">LeArm</option>
+          </select>
+        </label>
+        <label>Transport
+          <select id="transport">
+            <option value="virtual">Virtual robot</option>
+            <option value="hid">USB HID (WebHID)</option>
+            <option value="serial">Serial adapter (WebSerial)</option>
+          </select>
+        </label>
+      </div>
+      <div class="buttons">
+        <button id="connect">Connect</button>
+        <button id="disconnect" class="secondary" disabled>Disconnect</button>
+      </div>
+      <p class="hint" id="support"></p>
+    </section>
+    <section class="panel reading" aria-labelledby="voltage-heading">
+      <h2 id="voltage-heading">Voltage</h2>
+      <div class="meter"><output id="voltage" aria-live="polite">—</output><span> V</span></div>
+      <p id="details" class="hint">No reading yet</p>
+      <button id="read" disabled>Read battery voltage</button>
+    </section>
+    <section class="panel">
+      <div class="section-head">
+        <h2>Session log</h2>
+        <button id="clear" class="secondary small">Clear</button>
+      </div>
+      <pre id="log" role="log" aria-label="Session log" tabindex="0"></pre>
+    </section>
+    <footer>JavaScript SDK <span id="version"></span> · MIT License · <a href="../../README.md">Documentation</a></footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

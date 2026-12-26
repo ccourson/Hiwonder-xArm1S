@@ -1,0 +1,27 @@
+name: JavaScript SDK Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Validate protocol fixtures
+        run: python3 protocol/validate.py
+      - name: Run JavaScript SDK tests
+        run: npm --prefix libraries/javascript test

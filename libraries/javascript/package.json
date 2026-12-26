@@ -1,0 +1,11 @@
+{
+  "name": "@chrisbot/xarm-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-native SDK for Hiwonder xArm1S and LeArm controllers",
+  "type": "module",
+  "exports": "./src/index.js",
+  "license": "MIT",
+  "engines": { "node": ">=20.10.0" },
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
