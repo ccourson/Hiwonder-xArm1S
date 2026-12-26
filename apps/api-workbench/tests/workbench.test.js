@@ -27,6 +27,7 @@ test("all seven commands produce established logical packet formats", () => {
 test("LeArm feedback is unsupported and nominal raw movement ranges differ", () => {
   assert.equal(commandAvailability("positions", "learm").mode, "unsupported");
   assert.equal(commandAvailability("positions", "xarm1s").mode, "read");
+  assert.match(commandAvailability("positions", "xarm1s").reason, /physical xArm1S via WebHID/);
   assert.throws(() => buildPacket("positions", "learm", { ids: [1] }), code("unsupported-command"));
   const params = defaultParameters("move", "learm");
   assert.deepEqual(params, { durationMs: 1000, positions: [{ id: 1, position: 2000 }] });

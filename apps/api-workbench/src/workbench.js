@@ -53,7 +53,7 @@ export function commandAvailability(key, model) {
       : "Encode only. The packet will not be transmitted." };
   }
   return { mode: "read", reason: key === "positions"
-    ? "Implementation-derived; browser position feedback is pending physical verification."
+    ? "All six positions were read successfully from a physical xArm1S via WebHID. Physical WebSerial verification is pending."
     : "WebHID battery reads have been verified on both physical robot models." };
 }
 

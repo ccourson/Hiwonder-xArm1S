@@ -47,7 +47,7 @@
   "capabilities": {
     "batteryVoltageWebHid": "hardware-verified",
     "servoMove": "implementation-derived",
-    "servoPositionFeedback": "implementation-derived",
+    "servoPositionFeedback": "hardware-verified",
     "servoTorqueRelease": "implementation-derived",
     "actionGroups": "implementation-derived",
     "rawSerialErrorBeep": "hardware-verified",

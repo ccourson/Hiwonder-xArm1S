@@ -89,9 +89,11 @@ for report-level research.
 
 ### Physical WebHID tests
 
-The SDK's battery-voltage read has already been verified by the maintainer
-with both physical robot models via WebHID on ChromeOS. This Workbench's
-browser and hardware operation still requires independent verification.
+The SDK's battery-voltage read has been verified by the maintainer with
+both physical robot models via WebHID on ChromeOS. On December 26, 2026,
+the API Workbench also successfully read all six servo positions from the
+physical xArm1S over WebHID. The declared exchange is preserved in the
+[shared position fixtures](../../protocol/fixtures/servo-position.json).
 
 1. Connect and power one robot at a time. Select the corresponding model
    explicitly; the USB identifiers are identical.

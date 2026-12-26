@@ -108,8 +108,9 @@ but does not guarantee elimination of, late traffic from firmware.
 
 ## Deliberate scope
 
-- The read-only controller API includes xArm1S position feedback based on
-  existing implementations; browser hardware verification is still pending.
+- The read-only controller API includes xArm1S position feedback,
+  hardware-verified for a six-servo request via WebHID on December 26, 2026.
+  Physical WebSerial verification is still pending.
 - The protocol codec includes pure movement, torque-release and action-group
   encoders so all shared conformance fixtures can be tested. There is no
   high-level movement, raw error beep, torque release or action-group

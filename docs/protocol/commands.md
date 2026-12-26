@@ -12,7 +12,7 @@ u16 are unsigned 16-bit little-endian values.
 | 0B | Set action-group speed | group, percent (u16) | Arduino implementation |
 | 0F | Get battery voltage | Empty | Two-byte millivolt value, hardware-verified on USB HID for both models |
 | 14 | Release servo torque | count, repeated servo ID | Existing code sends without awaiting a reply |
-| 15 | Get servo positions | count, repeated servo ID | count, repeated ID + position (u16); xArm1S only |
+| 15 | Get servo positions | count, repeated servo ID | count, repeated ID + position (u16); hardware-verified via WebHID on xArm1S only |
 
 Support and verification are described separately in the
 [robot profiles](../robots/README.md). Except where noted, layouts are
@@ -53,6 +53,26 @@ Match records by ID, not packet order. Reject duplicate IDs, mismatched
 counts, unexpected IDs, malformed lengths and out-of-range positions.
 The LeArm has no position feedback, so this command must not be exposed as
 a supported LeArm feature.
+
+### Hardware-verified six-servo exchange (December 26, 2026)
+
+The maintainer captured this logical request and response from the physical
+xArm1S using WebHID in the API Workbench. The request asks for all six IDs:
+
+```text
+TX: 55 55 09 15 06 01 02 03 04 05 06
+RX: 55 55 15 15 06 01 1A 02 02 FD 01 03 0A 02 04 F6 01 05 E6 01 06 F0 01
+```
+
+The response contains six ID/position pairs: 1=538, 2=509, 3=522, 4=502,
+5=486 and 6=496. These are observed raw positions, not recommended
+motion targets. The capture confirms the six-servo request/response layout,
+not a general timing guarantee or WebSerial compatibility.
+
+The exact declared packets are retained in
+[servo-position.json](../../protocol/fixtures/servo-position.json).
+The earlier synthetic out-of-order response remains useful for testing
+ID-based matching.
 
 ## 0x14 — Release servo torque
 

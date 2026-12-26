@@ -6,8 +6,8 @@
 - The Python angle convenience mapping spans approximately -125 to +125
   degrees, at four raw units per degree. This is a software mapping, not
   a promise of safe joint travel.
-- Position feedback supported; browser position-feedback testing remains
-  pending.
+- Position feedback hardware-verified via WebHID on December 26, 2026:
+  all six servo positions returned in one request. WebSerial remains unverified.
 - USB HID battery-voltage access verified on physical hardware via WebHID.
 - The historical standalone serial error-beep observation was verified on
   this model only.

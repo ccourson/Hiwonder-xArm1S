@@ -8,7 +8,7 @@ a model capability difference, not a designation of partial project support.
 | --- | --- | --- |
 | USB HID connection and battery voltage | Hardware-verified | Hardware-verified |
 | Servo movement | Supported (existing implementation) | Supported (existing implementation) |
-| Raw position feedback | Supported (existing implementation) | Unsupported |
+| Raw position feedback | Hardware-verified (WebHID, six servos) | Unsupported |
 | Servo torque release | Implementation-derived | Unverified |
 | Action groups | Implementation-derived | Unverified |
 | Raw serial audible error response | Hardware-verified historically | Unverified |
