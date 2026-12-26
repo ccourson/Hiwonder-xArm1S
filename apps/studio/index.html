@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>xArm Studio</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><h1>xArm Studio</h1><p>Robot control and motion programming</p></div>
+    </div>
+    <nav aria-label="Project navigation">
+      <a href="../api-workbench/">API Workbench</a>
+      <a href="../../docs/protocol/README.md">Protocol</a>
+      <span id="version" class="version">v0.1.0</span>
+    </nav>
+  </header>
+  <main>
+    <section class="panel connection" aria-label="Robot connection">
+      <div class="connection-status">
+        <h2>Connection</h2>
+        <span id="connection-state" class="state disconnected" role="status"><span class="dot"></span><span id="connection-text">Disconnected</span></span>
+      </div>
+      <label>Robot model<select id="model"><option value="xarm1s">xArm1S</option><option value="learm">LeArm</option></select></label>
+      <label>Transport<select id="transport"><option value="virtual">Virtual robot</option><option value="hid">USB HID (WebHID)</option><option value="serial">Serial (WebSerial)</option></select></label>
+      <div class="connection-actions"><button class="primary" id="connect" type="button">Connect</button><button id="disconnect" type="button" disabled>Disconnect</button></div>
+      <div class="battery"><span>Supply voltage</span><strong id="battery">—</strong><button id="read-battery" type="button" disabled>Read voltage</button></div>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite">Choose a model and connect to begin, or create poses offline.</div>
+    <div class="workspace">
+      <section class="panel control-panel" aria-labelledby="control-title">
+        <div class="panel-heading">
+          <div><h2 id="control-title">Joint controls</h2><p class="subtle" id="feedback-source">No position feedback yet.</p></div>
+          <button id="read-positions" type="button" disabled>Read positions</button>
+        </div>
+        <div class="control-tools">
+          <label class="check-label"><input id="live-feedback" type="checkbox" disabled> Live feedback</label>
+          <span class="separator"></span>
+          <button id="use-feedback" type="button" disabled>Copy feedback to targets</button>
+          <button id="reset-targets" type="button">Reset targets</button>
+        </div>
+        <div id="joints" class="joint-grid"></div>
+        <div class="selection-tools">
+          <span id="selection-count" class="subtle">1 servo selected</span>
+          <button id="select-all" class="small" type="button">Select all</button>
+          <button id="select-none" class="small" type="button">Clear selection</button>
+        </div>
+        <section class="motion-box" aria-labelledby="motion-title">
+          <div class="panel-heading">
+            <div><h3 id="motion-title">Movement</h3><p id="motion-description" class="subtle"></p></div>
+            <span id="arm-state" class="state disconnected">Disarmed</span>
+          </div>
+          <p id="baseline-info" class="baseline"></p>
+          <label class="confirm" id="arm-confirm-wrap" hidden><input id="arm-confirm" type="checkbox"><span>I have selected the correct physical robot, checked support and clearance, and have immediate access to physical power control.</span></label>
+          <div class="motion-row">
+            <label class="duration-label">Duration (ms)<input id="duration" type="number" min="1" max="65535" step="1" value="1000" required></label>
+            <button id="arm" type="button" disabled>Arm movement</button>
+            <button id="disarm" type="button" disabled>Disarm</button>
+          </div>
+          <label class="confirm" id="send-confirm-wrap" hidden><input id="send-confirm" type="checkbox"><span>I have checked this individual target and the working area for this move.</span></label>
+          <button id="send" class="primary send" type="button" disabled>Send selected targets</button>
+          <p class="subtle" id="motion-result" aria-live="polite">Editing a target never moves a robot automatically.</p>
+        </section>
+      </section>
+      <div class="right-rail">
+        <section class="panel pose-panel" aria-labelledby="poses-title">
+          <div class="panel-heading"><div><h2 id="poses-title">Pose library</h2><p class="subtle" id="pose-count">0 saved poses</p></div><div class="compact-actions"><button id="import" class="small" type="button">Import</button><button id="export" class="small" type="button">Export</button></div></div>
+          <input id="project-file" type="file" accept=".json,application/json" hidden>
+          <label class="name-label">Pose name<input id="pose-name" type="text" maxlength="80" placeholder="e.g. Ready position"></label>
+          <div class="button-pair"><button id="save-pose" class="primary" type="button">Save targets</button><button id="capture-pose" type="button" disabled>Capture feedback</button></div>
+          <div id="pose-list" class="pose-list" aria-label="Saved poses"><p class="empty">No poses yet.</p></div>
+          <div class="pose-actions">
+            <button id="load-pose" type="button" disabled>Load targets</button>
+            <button id="rename-pose" type="button" disabled>Rename</button>
+            <button id="replace-pose" type="button" disabled>Replace</button>
+            <button id="delete-pose" type="button" disabled>Delete</button>
+          </div>
+          <p id="storage-status" class="subtle storage"></p>
+        </section>
+        <section class="panel sequence-panel" aria-labelledby="sequence-title">
+          <div class="panel-heading"><div><h2 id="sequence-title">Motion sequence</h2><p id="sequence-count" class="subtle">0 steps</p></div><span class="mode-label">Virtual playback</span></div>
+          <div class="step-add"><label>Step duration (ms)<input id="step-duration" type="number" min="1" max="65535" step="1" value="1000" required></label><button id="add-step" type="button" disabled>Add selected pose</button></div>
+          <ol id="sequence-list" class="sequence-list"><li class="empty">Add a saved pose to begin.</li></ol>
+          <div class="playback-bar"><span id="sequence-status" class="subtle" role="status">Ready</span><progress id="sequence-progress" max="1" value="0" aria-label="Sequence progress"></progress></div>
+          <div class="button-pair"><button id="play" class="primary" type="button" disabled>Play sequence</button><button id="stop" type="button" disabled>Stop playback</button></div>
+          <p class="subtle sequence-note">Sequences only run on virtual robots. Stop prevents future steps; an already-sent step is not cancelled.</p>
+        </section>
+      </div>
+    </div>
+    <footer><span>JavaScript SDK <span id="sdk-version"></span> · Local browser projects · MIT</span><a href="../../docs/protocol/safety.md">Robot safety</a></footer>
+  </main>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

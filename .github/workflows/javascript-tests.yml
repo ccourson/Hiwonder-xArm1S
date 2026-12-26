@@ -27,3 +27,5 @@ jobs:
         run: npm --prefix libraries/javascript test
       - name: Run API Workbench tests
         run: npm --prefix apps/api-workbench test
+      - name: Run xArm Studio tests
+        run: npm --prefix apps/studio test
