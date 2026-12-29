@@ -61,7 +61,7 @@ test("LeArm virtual sequence has no fabricated feedback", async () => {
   await session.playSequence([frame("learm", 10)], { onStep: e => { if (e.phase === "complete") feedback = e.observed; } });
   assert.equal(feedback, null);
 });
-test("physical sequence and unconfirmed movement cannot send packets", async () => {
+test("physical sequence and disarmed movement cannot send packets", async () => {
   class Physical extends Transport {
     writes = 0;
     get motionMode() { return "webhid"; }
@@ -73,8 +73,7 @@ test("physical sequence and unconfirmed movement cannot send packets", async () 
   await session.connect({ model: "xarm1s", kind: "hid", transport });
   assert.equal(session.motionMode, "controlled");
   await assert.rejects(session.playSequence([frame("xarm1s", 10)]), /virtual-only/);
-  await assert.rejects(session.armMotion(), /confirm/i);
-  await assert.rejects(session.move([{ id: 1, position: 510 }], 1000), /confirm/i);
+  await assert.rejects(session.move([{ id: 1, position: 510 }], 1000), /arm/i);
   assert.equal(transport.writes, 0);
   assert.equal(studioMotionMode("learm", "hid"), "unsupported");
   assert.equal(studioMotionMode("xarm1s", "serial"), "unsupported");

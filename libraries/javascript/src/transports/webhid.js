@@ -1,11 +1,12 @@
 import { Transport } from "./base.js";
-import { HID, decodeHidReport, encodeHidReport } from "../protocol.js";
+import { HID, asBytes, decodeHidReport, encodeHidReport } from "../protocol.js";
 import { XArmError, require } from "../errors.js";
 
 export class WebHIDTransport extends Transport {
   #device;
   #hid;
   #owned = false;
+  #reportListeners = new Set();
 
   constructor(device, { hid = globalThis.navigator?.hid } = {}) {
     super();
@@ -29,8 +30,26 @@ export class WebHIDTransport extends Transport {
     return new WebHIDTransport(devices[0], { hid });
   }
 
+  /** Observe copies of complete HID report bodies, before RX validation.
+   * TX denotes an attempted report write, not acknowledgement.
+   * Diagnostics never participate in protocol decoding or motion authorization.
+   */
+  subscribeReports(listener) {
+    require(typeof listener === "function", "invalid-listener");
+    this.#reportListeners.add(listener);
+    return () => this.#reportListeners.delete(listener);
+  }
+
+  #recordReport(direction, reportId, data) {
+    for (const listener of this.#reportListeners) {
+      try { listener({ direction, reportId, bytes: Array.from(asBytes(data)) }); }
+      catch { /* Observers cannot interrupt communication. */ }
+    }
+  }
+
   #onReport = event => {
     if (this.state !== "open") return;
+    this.#recordReport("RX", event.reportId, event.data);
     try {
       this.emitPacket(decodeHidReport(event.data, event.reportId).packet);
     } catch (error) {
@@ -68,7 +87,9 @@ export class WebHIDTransport extends Transport {
 
   async send(packet) {
     this.assertOpen();
-    await this.#device.sendReport(HID.reportId, encodeHidReport(packet));
+    const report = encodeHidReport(packet);
+    this.#recordReport("TX", HID.reportId, report);
+    await this.#device.sendReport(HID.reportId, report);
   }
 
   async close() {

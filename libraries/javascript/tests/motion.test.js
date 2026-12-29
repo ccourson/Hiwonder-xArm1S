@@ -60,6 +60,7 @@ class MockPhysical extends Transport {
   sent = [];
   holdRead = false;
   ignoredMotion = false;
+  ignoredId = null;
   stallWrite = false;
   get motionMode() { return "webhid"; }
   async open() { this.state = "open"; }
@@ -82,7 +83,9 @@ class MockPhysical extends Transport {
       if (!this.holdRead) this.respondPositions(packet);
     } else if (command === p.COMMAND.SERVO_MOVE) {
       if (this.stallWrite) await new Promise(() => {});
-      if (!this.ignoredMotion) this.positions[payload[3]] = payload[4] | payload[5] << 8;
+      if (!this.ignoredMotion) for (let i = 3; i < payload.length; i += 3) {
+        if (payload[i] !== this.ignoredId) this.positions[payload[i]] = payload[i+1] | payload[i+2] << 8;
+      }
     }
   }
 }
@@ -321,5 +324,60 @@ test("virtual LeArm snapshot is simulator state, not a supported position read",
   now = 1000;
   assert.equal(t.snapshot().positions[0].position, 2200);
   assert.equal(t.snapshot().moving, false);
+  await c.disconnect();
+});
+
+test("full nominal range is explicitly armed; all six targets are sent together", async () => {
+  const t = new MockPhysical(), c = newController(t);
+  await c.connect();
+  await assert.rejects(c.armMotion({ physicalPolicy: "full" }), code("physical-confirmation-required"));
+  await assert.rejects(c.armMotion({ confirmPhysical: true, physicalPolicy: "invalid" }), code("invalid-motion-policy"));
+  const a = await c.armMotion({ confirmPhysical: true, physicalPolicy: "full" });
+  assert.equal(a.physicalPolicy, "full");
+  const targets = [0,1000,400,600,486,496].map((position,i)=>({id:i+1,position}));
+  await assert.rejects(c.moveServo(1,1001,10), code("position-range"));
+  await assert.rejects(c.moveServo(1,500,0), code("invalid-duration"));
+  assert.equal(t.sent.length,1);
+  const result = await c.moveServos(targets,10);
+  assert.deepEqual(result.targets, targets);
+  assert.deepEqual(result.observedPositions, targets);
+  assert.equal(result.withinTolerance,true);
+  assert.equal(result.motionArmed,true);
+  assert.deepEqual(t.sent.map(requestCommand),[21,21,3,21]);
+  assert.deepEqual(moves(t.sent)[0], [...p.encodeMoveRequest(targets,10,"xarm1s")]);
+  await c.moveServo(1,700,10); // no baseline or per-step envelope
+  c.disarmMotion();
+  assert.equal(c.physicalMotionPolicy,null);
+  await assert.rejects(c.moveServo(1,500,10),code("motion-disarmed"));
+  await c.armMotion({confirmPhysical:true}); // safe default unchanged
+  assert.equal(c.physicalMotionPolicy,"bench");
+  await assert.rejects(c.moveServo(1,400,1000),code("motion-envelope"));
+  await c.disconnect();
+});
+
+test("full range detects a mismatch on any selected servo and disarms", async () => {
+  const t=new MockPhysical(),c=newController(t);
+  t.ignoredId=2;
+  await c.connect();
+  await c.armMotion({confirmPhysical:true,physicalPolicy:"full"});
+  const result=await c.moveServos([{id:1,position:700},{id:2,position:300}],10);
+  assert.equal(result.withinTolerance,false);
+  assert.equal(result.motionArmed,false);
+  assert.equal(c.physicalMotionPolicy,null);
+  assert.equal(moves(t.sent).length,1);
+  await c.disconnect();
+});
+
+test("full range still prevents transmission when disarmed during preflight", async () => {
+  const t=new MockPhysical(),c=newController(t);
+  await c.connect();
+  await c.armMotion({confirmPhysical:true,physicalPolicy:"full"});
+  t.holdRead=true;
+  const pending=c.moveServos([{id:1,position:700},{id:2,position:300}],10);
+  await Promise.resolve();
+  c.disarmMotion();
+  t.respondPositions(t.sent.at(-1));
+  await assert.rejects(pending,code("motion-disarmed"));
+  assert.equal(moves(t.sent).length,0);
   await c.disconnect();
 });

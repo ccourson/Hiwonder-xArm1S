@@ -1,6 +1,6 @@
 # xArm JavaScript SDK
 
-**Version 0.2.1 — explicitly armed servo movement and virtual state snapshots**
+**Version 0.2.3 — passive communication diagnostics**
 
 Browser-native JavaScript ES modules for the Hiwonder xArm1S and LeArm.
 No backend, transpiler, bundler or runtime npm dependencies are required.
@@ -10,6 +10,24 @@ Chris Forth and future virtual robot experiments. This release provides battery-
 for xArm1S, virtual servo movement, and experimental controlled xArm1S WebHID
 movement. The LeArm has no position feedback; physical LeArm and WebSerial
 movement are not enabled.
+
+## Passive diagnostics (v0.2.3)
+
+An optional `onDiagnostic(event)` constructor callback observes logical controller
+transmissions, received packets (including unsolicited and ignored packets),
+validation outcomes and session faults. An exchange number, expected command and
+phase are included when a request is pending. Position reads during movement are
+distinguished as pre-move and post-move. Packet arrays are copied before delivery.
+A TX event marks an attempted send, never a device acknowledgement.
+
+`WebHIDTransport.subscribeReports(listener)` separately observes copies of complete
+HID report bodies, before RX decoding or TX submission, including the report ID.
+It returns an unsubscribe function. Events look like
+`{ direction: "RX" | "TX", reportId, bytes: [...] }`. This is distinct from logical
+controller packets. Padding may include uninitialized bytes; review traces
+before sharing. Neither observer sends extra commands, changes validation, or
+authorizes motion. Exceptions in observer callbacks are isolated from the SDK.
+Keep callbacks lightweight.
 
 ## Virtual state snapshots (v0.2.1)
 
@@ -107,10 +125,11 @@ try {
 | `lastError` | Most recent session fault |
 | `motionMode` | virtual, controlled, or unsupported |
 | `motionArmed` / `motionBaseline` | Current authorization and physical arming positions |
-| `armMotion({ confirmPhysical })` | Explicitly authorize movement; controlled physical mode reads all six positions first |
+| `physicalMotionPolicy` | Armed physical policy: bench, full, or null when not physically armed |
+| `armMotion({ confirmPhysical, physicalPolicy })` | Explicitly authorize movement; physical mode reads all six positions first; policy defaults to bench |
 | `disarmMotion()` | Revoke further movement authorization; not a stop command |
 | `moveServo(id, position, durationMs)` | One explicitly authorized servo movement |
-| `moveServos(positions, durationMs)` | One or more virtual targets; exactly one target for physical testing |
+| `moveServos(positions, durationMs)` | One or more virtual targets; one physical target in bench mode, up to six with explicit full policy |
 | `PROFILES`, `getProfile(model)` | Shared model-specific metadata |
 | `protocol` | Pure logical packet, HID wrapping, serial parsing and command encoding helpers |
 | `XArmError` | SDK error with a stable `code` (native browser errors may also propagate) |
@@ -176,14 +195,23 @@ travel limits. Even a small movement can pinch, collide, or overload a
 robot. No motion is guaranteed safe by the SDK. A new arm operation is
 required to establish another baseline.
 
+Applications can opt into the new manual full-range policy on each explicit arming
+operation: `armMotion({ confirmPhysical: true, physicalPolicy: "full" })`.
+It permits one to six unique nominal-range targets in one command (xArm1S 0–1000)
+and a positive unsigned 16-bit duration, without the bench baseline or step
+restriction. The policy is fixed while armed and cleared on disarm; callers that
+omit it retain the original bench policy. The full range is not a verified
+mechanical range. Existing model/transport support is unchanged.
+
 Physical movement reads all six positions immediately before the write.
-It rejects out-of-envelope or zero-change targets and disarms if measured
-positions leave the arming envelope. The write waits only for **host
+All-zero-change moves are rejected. Bench mode additionally rejects
+out-of-envelope targets and disarms if measured positions leave the arming envelope. The write waits only for **host
 transmission**, not a controller acknowledgement. It then waits the
 requested duration plus the settle interval and reads positions again.
 The result contains `targets`, `durationMs`, `delivery` (sent),
 `observedPositions`, `withinTolerance` and `motionArmed`. A tolerance
-failure or departure from the baseline revokes authorization. A transport
+failure on any selected servo revokes authorization; departure from the baseline
+revokes authorization in bench mode. A transport
 fault or timeout faults the session, revokes authorization and does not
 automatically retry.
 

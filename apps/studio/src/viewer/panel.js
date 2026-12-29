@@ -2,6 +2,7 @@ import {
   ROLES, ROLE_LABELS, defaultCalibration, validateCalibration, loadCalibrations, saveCalibrations,
 } from "./geometry.js";
 import { RobotViewport, selectScene } from "./viewport.js";
+import { mountGuidedCalibration } from "./guided-calibration.js";
 import { getProfile } from "../../../../libraries/javascript/src/index.js";
 
 const $=id=>document.getElementById(id);
@@ -20,11 +21,11 @@ const select=(choices,value,aria)=>{
 const numeric=input=>input.value.trim()===""?NaN:Number(input.value);
 
 /** Only consumes draft and read-only position data. Has no access to motion functions. */
-export function mountViewer({ model, targets, feedback, feedbackKind, virtualSnapshot, virtualAvailable, storage }) {
+export function mountViewer({ model, targets, feedback, feedbackKind, virtualSnapshot, virtualAvailable, captureMode, captureRaw, storage }) {
   const {calibrations,warning}=loadCalibrations(storage);
   const config=()=>calibrations[model()];
   let rows=new Map(),lengthInputs=new Map();
-  let inspect=null;
+  let inspect=null,guided=null;
   $("viewer-mode").value="target";
   $("viewer-labels").checked=true;
   const view=new RobotViewport($("robot-canvas"),{
@@ -51,6 +52,7 @@ export function mountViewer({ model, targets, feedback, feedbackKind, virtualSna
     }
     $("viewer-overlay-legend").hidden=$("viewer-mode").value!=="compare";
     view.invalidate();
+    guided?.refresh();
   }
   function storageStatus(message="") {
     text("calibration-status",message||"Display calibration only. Changes do not affect commands, positions, or safety limits.");
@@ -89,16 +91,20 @@ export function mountViewer({ model, targets, feedback, feedbackKind, virtualSna
     }
     joints.value=inspect??"";
   }
+  function setCalibration(data) {
+    calibrations[model()]=validateCalibration(model(),data);
+    const saved=saveCalibrations(storage,calibrations);
+    storageStatus(saved?"Display calibration applied and saved locally. No command sent.":
+      "Display calibration applied for this session. Local storage unavailable.");
+    renderCalibration();guided?.configurationChanged();refresh();
+    return saved;
+  }
   function applyCalibration() {
     try {
       const data={model:model(),lengths:Object.fromEntries([...lengthInputs].map(([key,input])=>[key,numeric(input)])),
         joints:[...rows].map(([role,r])=>({role,id:Number(r.assigned.value),center:numeric(r.center),
           direction:Number(r.direction.value),scale:numeric(r.scale),offset:numeric(r.offset)}))};
-      calibrations[model()]=validateCalibration(model(),data);
-      storageStatus(saveCalibrations(storage,calibrations)
-        ?"Display calibration applied and saved locally. No command sent."
-        :"Display calibration applied for this session. Local storage unavailable.");
-      renderCalibration();refresh();
+      setCalibration(data);
     }catch(error){storageStatus(error.message);}
   }
   $("viewer-mode").addEventListener("change",refresh);
@@ -111,14 +117,16 @@ export function mountViewer({ model, targets, feedback, feedbackKind, virtualSna
   $("calibration-reset").addEventListener("click",()=>{
     calibrations[model()]=defaultCalibration(model());
     storageStatus(saveCalibrations(storage,calibrations)?"Default display calibration restored and saved.":"Default display calibration restored for this session.");
-    renderCalibration();view.reset();refresh();
+    renderCalibration();guided?.configurationChanged();view.reset();refresh();
   });
-  renderCalibration();storageStatus(warning);refresh();
+  renderCalibration();storageStatus(warning);
+  guided=mountGuidedCalibration({model,getCalibration:config,applyCalibration:setCalibration,captureMode,captureRaw,storage});
+  refresh();
   return {
     refresh,
     modelChanged(){
       inspect=null;view.inspect(null);view.reset();$("viewer-mode").value="target";
-      text("viewer-inspection","Select a joint to inspect it.");storageStatus();renderCalibration();refresh();
+      text("viewer-inspection","Select a joint to inspect it.");storageStatus();renderCalibration();guided.modelChanged();refresh();
     },
     connected(){
       if(virtualAvailable())$("viewer-mode").value="compare";

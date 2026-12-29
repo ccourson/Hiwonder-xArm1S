@@ -5,6 +5,8 @@ import {
 import { StudioProject, defaultTargets, validateTargets, validateDuration, loadProjects, saveProjects } from "./project.js";
 import { StudioSession, studioMotionMode, waitDuration, VERSION } from "./session.js";
 import { mountViewer } from "./viewer/panel.js";
+import { DiagnosticTrace } from "./diagnostics.js";
+import { mountDiagnostics } from "./diagnostic-panel.js";
 
 const $ = id => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -17,7 +19,18 @@ const el = (tag, className = "", content) => {
 const model = () => $("model").value;
 const kind = () => $("transport").value;
 const profile = () => getProfile(model());
-const session = new StudioSession();
+let diagnosticPanel;
+let diagnosticRefreshQueued = false;
+const trace = new DiagnosticTrace({ onChange: () => {
+  if (diagnosticRefreshQueued) return;
+  diagnosticRefreshQueued = true;
+  requestAnimationFrame(() => {
+    diagnosticRefreshQueued = false;
+    diagnosticPanel?.refresh();
+  });
+} });
+const session = new StudioSession({ trace });
+diagnosticPanel = mountDiagnostics({ trace, note: message => session.note(message) });
 let storage;
 try { storage = globalThis.localStorage; } catch { /* export still works */ }
 const { projects, warning } = loadProjects(storage);
@@ -29,7 +42,6 @@ let feedbackTime = null;
 let selectedPose = null;
 let activeStep = null;
 let working = false;
-let wasArmed = false;
 let priorState = "disconnected";
 let jointRefs = new Map();
 let editButtons = [];
@@ -40,21 +52,60 @@ const viewer = mountViewer({
   feedbackKind: () => session.kind,
   virtualSnapshot: () => session.virtualSnapshot(),
   virtualAvailable: () => session.state === "connected" && session.motionMode === "virtual",
+  captureMode: calibrationCaptureMode,
+  captureRaw: captureCalibrationRaw,
   storage,
 });
+
+const panes = ["viewer", "calibration", "library", "diagnostics"];
+function showPane(active) {
+  for (const pane of panes) {
+    $("pane-" + pane).hidden = pane !== active;
+    $("tab-" + pane).setAttribute("aria-pressed", String(pane === active));
+  }
+  if (active === "viewer") viewer.refresh();
+  if (active === "diagnostics") diagnosticPanel.refresh();
+}
+for (const pane of panes) $("tab-" + pane).addEventListener("click", () => showPane(pane));
+showPane("viewer");
 
 text("version", "v" + VERSION);
 text("sdk-version", "v" + SDK_VERSION);
 text("storage-status", warning || "Projects saved in this browser. Export a backup.");
+// The guided calibration panel receives only these read-only operations.
+function calibrationCaptureMode() {
+  if (working || session.busy || session.state !== "connected") return null;
+  if (session.kind === "virtual") return "virtual";
+  return session.feedbackSupported ? "device" : null;
+}
+async function captureCalibrationRaw(id) {
+  const mode = calibrationCaptureMode();
+  if (!mode) throw new Error("Connect an idle virtual robot or a device with position feedback.");
+  if (mode === "virtual") {
+    const snapshot = session.virtualSnapshot();
+    if (!snapshot || snapshot.moving) throw new Error("Wait until virtual motion has finished.");
+    const position = snapshot.positions.find(p => p.id === id);
+    if (!position) throw new Error("No virtual position for that servo.");
+    return {raw:position.position,source:"virtual",capturedAt:new Date().toISOString()};
+  }
+  working = true; syncControls();
+  try {
+    const positions=await session.readPositions(); // existing read command only
+    setFeedback(positions);
+    const position=positions.find(p=>p.id===id);
+    if (!position) throw new Error("No device position for that servo.");
+    return {raw:position.position,source:"device",capturedAt:new Date().toISOString()};
+  } finally { working=false; syncControls(); }
+}
 function message(value, error = false) {
   text("notice", value);
   $("notice").className = error ? "notice error" : "notice";
 }
-function confirmedReset() { $("send-confirm").checked = false; }
 function physicalArmed() { return session.motionArmed && session.motionMode === "controlled"; }
+function benchArmed() { return physicalArmed() && session.physicalMotionPolicy === "bench"; }
 function bounds(id) {
   const [min, max] = profile().nominalRawPositionRanges[id];
-  const baseline = physicalArmed() ? session.baseline?.find(p => p.id === id)?.position : undefined;
+  const baseline = benchArmed() ? session.baseline?.find(p => p.id === id)?.position : undefined;
   return baseline === undefined ? [min, max] :
     [Math.max(min, baseline - POLICY.maxFromArmPosition), Math.min(max, baseline + POLICY.maxFromArmPosition)];
 }
@@ -76,7 +127,6 @@ function validDuration(input, physical = false) {
 function setTargets(positions) {
   targets = new Map(positions.map(p => [p.id, p.position]));
   for (const [id, refs] of jointRefs) refs.number.value = String(targets.get(id));
-  confirmedReset();
   syncControls();
 }
 function setFeedback(positions) {
@@ -97,7 +147,7 @@ function renderJoints() {
   for (const id of profile().servoIds) {
     const card = el("article", "joint");
     const header = el("div", "joint-heading");
-    const title = el("h3", "", "Servo " + id);
+    const title = el("h3", "", "S" + id);
     const choose = el("input"); choose.type = "checkbox";
     choose.setAttribute("aria-label", "Select servo " + id + " for movement");
     const label = el("label", "check-label"); label.append(choose, el("span", "", "Move"));
@@ -112,22 +162,22 @@ function renderJoints() {
     const range = el("input", "target-range"); range.type = "range"; range.step = "1";
     range.setAttribute("aria-label", "Servo " + id + " target slider");
     const angle = el("p", "target-angle");
+    angle.title = "Nominal raw scale, not the calibrated display angle";
     card.append(header, readback, row, range, angle);
     $("joints").append(card);
     jointRefs.set(id, { card, choose, actual, number, range, angle });
     choose.addEventListener("change", () => {
       if (working) return;
       if (choose.checked) {
-        if (physicalArmed()) selected.clear();
+        if (benchArmed()) selected.clear();
         selected.add(id);
       } else selected.delete(id);
-      confirmedReset(); syncControls();
+      syncControls();
     });
     const update = event => {
       if (working) return;
       targets.set(id, numeric(event.target));
       if (event.target === range) number.value = range.value;
-      confirmedReset();
       syncControls();
     };
     number.addEventListener("input", update);
@@ -149,8 +199,8 @@ function syncJoints() {
     const position = observed.get(id);
     refs.actual.textContent = position === undefined ? "—" : String(position);
     refs.angle.textContent = model() === "xarm1s" && valid
-      ? ((targets.get(id) - 500) / 4).toFixed(2) + "° (software scale)"
-      : min + "–" + max + " raw units";
+      ? ((targets.get(id) - 500) / 4).toFixed(1) + "°"
+      : min + "–" + max;
   }
   text("selection-count", selected.size + (selected.size === 1 ? " servo selected" : " servos selected"));
   text("feedback-source", profile().capabilities.servoPositionFeedback === "unsupported"
@@ -166,14 +216,11 @@ function syncControls() {
   const mode = connected ? session.motionMode : studioMotionMode(model(), kind());
   const controlled = mode === "controlled";
   const armed = connected && session.motionArmed;
-  if (!armed && wasArmed) {
-    $("arm-confirm").checked = false;
-    confirmedReset();
-  }
-  wasArmed = armed;
+  const bench = controlled && (physicalArmed() ? session.physicalMotionPolicy === "bench" : $("motion-policy").value === "bench");
   if (priorState !== session.state && session.state === "faulted") {
     clearFeedback();
-    message(session.lastError?.message || "Connection fault. Disconnect and reconnect.", true);
+    message((session.lastError?.message || "Connection fault") +
+      " · Movement disarmed. Review/export Diagnostics; disconnect and reconnect before rearming.", true);
   }
   priorState = session.state;
   if (!connected) $("live-feedback").checked = false;
@@ -188,27 +235,26 @@ function syncControls() {
   $("read-positions").disabled = $("live-feedback").disabled = working || !canRead;
   $("use-feedback").disabled = working || !canRead || observed.size !== profile().servoIds.length;
   $("reset-targets").disabled = working;
-  $("select-all").disabled = working || physicalArmed();
+  $("select-all").disabled = working || benchArmed();
   $("select-none").disabled = working;
   text("motion-description", mode === "virtual" ? "Explicitly send selected targets to the virtual robot."
-    : controlled ? "Supervised xArm1S WebHID: one servo per move, ±20 raw units, 1000–5000 ms."
+    : controlled ? (bench ? "Bench test: one servo per move, ±20 raw units, 1000–5000 ms." : "Manual xArm1S WebHID: select one or more servos, then send a coordinated move.")
       : "Physical movement is not enabled for this model and transport.");
   $("arm-state").className = "state " + (armed ? "armed" : "disconnected");
   text("arm-state", armed ? "Armed" : "Disarmed");
   text("baseline-info", physicalArmed()
     ? "Armed baseline · " + session.baseline.map(p => "S" + p.id + ": " + p.position).join(" · ")
-    : controlled ? "The software envelope is not a verified mechanical limit or emergency stop." : "");
-  $("duration").min = String(controlled ? POLICY.minDurationMs : 1);
-  $("duration").max = String(controlled ? POLICY.maxDurationMs : 65535);
+    : controlled ? "Arm explicitly to capture position feedback. No movement is sent on arming." : "");
+  $("duration").min = String(bench ? POLICY.minDurationMs : 1);
+  $("duration").max = String(bench ? POLICY.maxDurationMs : 65535);
   $("duration").disabled = working;
-  $("arm-confirm-wrap").hidden = !controlled || armed;
-  $("send-confirm-wrap").hidden = !controlled || !armed;
-  $("arm-confirm").disabled = $("send-confirm").disabled = working;
-  $("arm").disabled = working || !connected || armed || mode === "unsupported" || (controlled && !$("arm-confirm").checked);
-  $("disarm").disabled = working || !armed;
+  $("motion-policy-wrap").hidden = !controlled;
+  $("motion-policy").disabled = working || armed;
+  $("arm").disabled = working || !connected || armed || mode === "unsupported";
+  $("disarm").disabled = !armed;
   $("send").disabled = working || !armed || !selected.size ||
-    (controlled && (selected.size !== 1 || !$("send-confirm").checked)) ||
-    ![...selected].every(validTarget) || !validDuration($("duration"), controlled);
+    (bench && selected.size !== 1) ||
+    ![...selected].every(validTarget) || !validDuration($("duration"), bench);
   const allValid = profile().servoIds.every(validTarget);
   const name = Boolean($("pose-name").value.trim());
   $("pose-name").disabled = working;
@@ -272,6 +318,7 @@ function renderProject() {
     button.addEventListener("click", () => edit(() => choosePose(pose.id)));
     $("pose-list").append(button); editButtons.push([button, false]);
   }
+  text("step-selected-pose", selectedPose ? "Selected pose: " + project().getPose(selectedPose).name : "No pose selected.");
   text("sequence-count", steps.length + (steps.length === 1 ? " step" : " steps") +
     (steps.length ? " · " + (steps.reduce((sum, s) => sum + s.durationMs, 0) / 1000).toFixed(2) + " s" : ""));
   $("sequence-list").replaceChildren();
@@ -303,9 +350,8 @@ function renderProject() {
   syncControls();
 }
 function revokeForTargetLoad() {
-  if (physicalArmed()) {
+  if (benchArmed()) {
     session.disarmMotion();
-    $("arm-confirm").checked = false;
     text("motion-result", "Physical movement disarmed before loading targets. Re-arm to capture a fresh baseline.");
   }
 }
@@ -321,11 +367,10 @@ $("model").addEventListener("change", () => {
   selected = new Set([1]);
   targets = new Map(defaultTargets(model()).map(p => [p.id, p.position]));
   $("pose-name").value = "";
-  $("arm-confirm").checked = false; confirmedReset();
   clearFeedback(); viewer.modelChanged(); resetSequenceStatus(); renderJoints(); renderProject();
 });
 $("transport").addEventListener("change", () => {
-  $("arm-confirm").checked = false; confirmedReset(); syncControls();
+  syncControls();
   if (kind() === "hid" && !WebHIDTransport.available) message("WebHID unavailable. Use a supported browser and secure context.", true);
   else if (kind() === "serial" && !WebSerialTransport.available) message("WebSerial unavailable. Use a supported browser and secure context.", true);
   else message("Transport selected. Connect explicitly to use it.");
@@ -336,12 +381,10 @@ $("connect").addEventListener("click", () => perform(async () => {
     : selectedKind === "serial" ? await WebSerialTransport.request() : new VirtualTransport(selectedModel);
   await session.connect({ model: selectedModel, kind: selectedKind, transport });
   clearFeedback(); viewer.connected();
-  $("arm-confirm").checked = false; confirmedReset();
   message("Connected. No movement was sent.");
 }));
 $("disconnect").addEventListener("click", () => perform(async () => {
   await session.disconnect(); clearFeedback();
-  $("arm-confirm").checked = false; confirmedReset();
   message("Disconnected.");
 }));
 $("read-battery").addEventListener("click", () => perform(async () => {
@@ -362,40 +405,39 @@ $("reset-targets").addEventListener("click", () => edit(() => {
   setTargets(physicalArmed() ? session.baseline : defaultTargets(model()));
 }));
 $("select-all").addEventListener("click", () => edit(() => {
-  if (physicalArmed()) return;
-  selected = new Set(profile().servoIds); confirmedReset();
+  if (benchArmed()) return;
+  selected = new Set(profile().servoIds);
 }));
-$("select-none").addEventListener("click", () => edit(() => { selected.clear(); confirmedReset(); }));
-$("duration").addEventListener("input", () => { confirmedReset(); syncControls(); });
+$("select-none").addEventListener("click", () => edit(() => { selected.clear(); }));
+$("duration").addEventListener("input", syncControls);
 for (const id of ["pose-name", "step-duration"]) $(id).addEventListener("input", syncControls);
-for (const id of ["arm-confirm", "send-confirm"]) $(id).addEventListener("change", syncControls);
+$("motion-policy").addEventListener("change", syncControls);
 $("arm").addEventListener("click", () => perform(async () => {
-  const result = await session.armMotion({ confirmPhysical: $("arm-confirm").checked });
-  $("arm-confirm").checked = false; confirmedReset();
+  const result = await session.armMotion({ physicalPolicy: $("motion-policy").value === "bench" ? "bench" : "full" });
   if (result.mode === "controlled") {
-    selected = new Set([1]); $("duration").value = "2000";
+    if (result.physicalPolicy === "bench") selected = new Set([1]);
+    $("duration").value = "2000";
     setFeedback(result.baseline); setTargets(result.baseline);
-    message("Physical baseline captured. Adjust one servo slightly and confirm the individual move.");
+    message(result.physicalPolicy === "bench" ? "Physical baseline captured. Choose a single servo and send a small move." : "Physical baseline captured. Select servos, edit or load targets, then send explicitly.");
   } else message("Virtual movement armed.");
   text("motion-result", "Armed; no movement was sent.");
 }));
-$("disarm").addEventListener("click", () => edit(() => {
-  session.disarmMotion(); $("arm-confirm").checked = false; confirmedReset();
+$("disarm").addEventListener("click", () => {
+  session.disarmMotion();
   text("motion-result", "Disarmed. This does not stop a previously sent command.");
-}));
+  syncControls();
+});
 $("send").addEventListener("click", () => {
   if ($("send").disabled) return;
   const positions = records(false), durationMs = numeric($("duration"));
-  const confirmPhysical = $("send-confirm").checked;
-  confirmedReset();
   return perform(async () => {
     text("motion-result", "Sending movement…");
     try {
-      const result = await session.move(positions, durationMs, { confirmPhysical });
+      const result = await session.move(positions, durationMs);
       if (result.mode === "controlled") {
         setFeedback(result.observedPositions);
-        const p = result.targets[0], actual = observed.get(p.id);
-        text("motion-result", "Servo " + p.id + ": target " + p.position + ", observed " + actual +
+        const summary = result.targets.map(p => "S" + p.id + ": " + p.position + " → " + observed.get(p.id)).join(" · ");
+        text("motion-result", summary +
           " · " + (result.withinTolerance ? "within tolerance" : "outside tolerance") +
           " · " + (result.motionArmed ? "armed" : "disarmed"));
       } else {
@@ -406,7 +448,7 @@ $("send").addEventListener("click", () => {
         text("motion-result", "Virtual movement sent and duration elapsed." +
           (session.feedbackSupported ? " Feedback updated." : " Feedback unavailable for LeArm."));
       }
-      message("Movement operation completed.");
+      message(result.mode === "controlled" && !result.motionArmed ? "Readback requires review. Movement disarmed." : "Movement operation completed.", result.mode === "controlled" && !result.motionArmed);
     } catch (error) {
       text("motion-result", "Movement operation failed. Review the error and robot state; no automatic retry.");
       throw error;
@@ -448,7 +490,7 @@ $("project-file").addEventListener("change", () => perform(async () => {
   if (file.size > 2 * 1024 * 1024) throw new Error("Project file exceeds 2 MiB.");
   const imported = StudioProject.import(JSON.parse(await file.text()), model());
   if (!globalThis.confirm("Replace this model's saved poses and sequence with the imported project?")) return;
-  session.disarmMotion(); $("arm-confirm").checked = false; confirmedReset();
+  session.disarmMotion();
   projects[model()] = imported; selectedPose = activeStep = null; $("pose-name").value = "";
   persist(); message("Project imported. No movement was sent.");
 }));

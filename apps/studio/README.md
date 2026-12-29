@@ -1,6 +1,6 @@
 # xArm Studio
 
-**Version 0.2.0** · Graphical robot control, motion programming and interactive 3D pose visualization.
+**Version 0.3.2** · Compact operator workspace, communication diagnostics, and guided display calibration.
 
 Studio uses the same JavaScript SDK and robot profiles as [API Workbench](../api-workbench/).
 It is intentionally a static browser application with no build step, backend, or additional
@@ -38,6 +38,41 @@ and an explicit device selection.
 The virtual robot interpolates raw positions over time; it is not a mechanical or collision
 simulator. The LeArm profile uses its own nominal raw pulse ranges, and neither a physical
 nor a virtual LeArm provides servo position feedback. Its saved targets are not measurements.
+
+## Compact workspace and communication diagnostics (v0.3.2)
+
+Joint controls, movement authorization, and the send action remain on the left at desktop
+widths. The right-hand workspace tabs switch between the 3D view, calibration,
+pose library/sequence editor, and communication diagnostics without changing the
+robot connection, targets, or saved projects. Panels scroll independently when
+space is limited; small screens stack vertically. The calibration notebook can
+show observations from all joints, without changing the joint selected for fitting.
+
+The **Diagnostics** tab records automatically from connection onward (no extra
+robot commands). It shows:
+
+- Timestamped full WebHID report bodies, including report ID, padding and malformed
+  reports, before validation. Logical TX/RX packets are recorded separately.
+- Model, transport, connection number, logical exchange and phase (arming baseline,
+  pre-move read, write, post-move read), request/response shapes and SDK errors.
+- Validated results, requested moves, readbacks, and unsolicited or ignored logical packets.
+- Manual notes (e.g., describe beeps or observed behavior after a fault).
+
+The list displays up to the latest 60 matching entries; **Export JSON** saves the
+full bounded trace of up to 1,500 events and a separate last-fault window (up to
+80 events leading to the fault). The trace remains available after disarming,
+disconnecting and reconnecting; it is memory-only and starts fresh on page reload.
+Clear removes both the rolling trace and fault window. Export before refreshing
+or clearing. Raw reports may contain nonzero uninitialized padding; review files
+before sharing them. Logical TX means attempted transmission; it is not proof
+of device receipt or motion completion.
+
+For hardware investigation, first capture normal unobstructed movement and position
+reads. If a fault occurs, add an observation note and export the trace **without
+retrying the uncertain move**. A malformed response, missing servo or other
+protocol error is not proof of gripper contact or a documented firmware status.
+The existing strict validation, disarming and reconnect requirement are unchanged.
+Do not intentionally stall the robot or seek mechanical limits during diagnostics.
 
 ## Interactive 3D pose viewer
 
@@ -103,6 +138,77 @@ a schematic educational pose display, not measured CAD, physics, collision detec
 inverse kinematics, or safety equipment. Never use it to infer physical clearance,
 actual joint limits, or a safe robot position.
 
+## Guided calibration notebook (v0.3.0)
+
+Open the **Calibration** workspace tab, then **Guided calibration**. This is a read-only observation
+workflow, not a motion wizard. It does not arm or move a physical robot, change
+nominal raw ranges, establish mechanical limits, or enable physical sequencing.
+
+### Record observations
+
+1. Choose the robot model in Studio, then choose a joint in the notebook.
+2. Enter a known/observed raw position and corresponding signed local angle (or
+   gripper opening percentage). For a connected idle xArm1S, **Read device position**
+   requests the existing six-servo position read and fills the chosen servo's raw
+   value only. The angle must be entered by the observer. Physical LeArm does not
+   provide servo feedback, so it requires manual raw entry; a commanded raw value
+   is not proof of actual position.
+3. For xArm1S with the confirmed original servo mapping, **Add confirmed neutral**
+   records the owner's known all-500 reference (0° on rotational joints and 50%
+   opening on the gripper). It is a reference, not a new device measurement.
+4. Add additional already-observed pairs. Record signed local joint angles relative
+   to the preceding link, not absolute angles relative to the floor. The viewer's
+   coordinate convention is shown for each role; unwrap angles consistently.
+   For the gripper, enter an observed opening percentage if known. Neither
+   reaching physical end stops nor forcing any joint is needed for this workflow.
+5. Review raw source, timestamp (for capture), and optional observation notes.
+   Remove incorrect observations. Editing a captured raw value marks it as manual.
+
+**Virtual practice:** connect a virtual model and use **Sample virtual state**.
+It samples the idle virtual transport, including virtual LeArm, without sending a
+protocol packet. For example, on the virtual xArm1S only, record base S6 at raw 500
+with a practice observation of 0°, then use the existing virtual movement controls
+to set S6 to 520. After the move finishes, sample again with a practice observation
+of +5° (or −5° to practice reversing direction). These example angles are not
+hardware measurements. Select **Virtual practice only** for the fit. Practice
+samples are excluded from the manual/device/reference fit, and the notebook never
+represents them as hardware feedback.
+
+### Fit and apply
+
+The fit uses at least two distinct raw positions for the current joint/servo mapping.
+For three or more observations, it performs a linear least-squares fit in display
+angle space. It displays the sign, scale (degrees per raw unit), fitted offset at
+the configured raw center, sampled raw interval and root-mean-square residual.
+For the gripper, 0–100% opening is mapped to the illustrative 0–48° jaw-angle scale,
+and residual is reported in opening percentage points.
+
+**Apply fit to display** changes only the selected role's display direction, scale,
+and offset; it does not move the robot or change saved raw target values. The
+existing raw center is retained. A small sampled span, unmeasured center, or noisy
+observations can give a poor fit. Two samples alone cannot demonstrate accuracy,
+and agreement within the sampled interval does not establish safe travel outside
+it. Any manually entered angles and imported source labels are user-provided
+observations, not authenticated measurements. Display settings may also be
+adjusted directly under **Display calibration**.
+
+### Measure geometry and share a profile
+
+Enter the shoulder-to-elbow, elbow-to-wrist-pitch, and wrist-pitch-to-roll
+center distances in millimetres, plus a common millimetres-per-display-unit scale.
+**Apply measured lengths** converts the three measurements to viewer units; the
+base, motor dimensions, jaws and other geometry remain schematic. These dimensions
+do not change the robot protocol or establish collision clearance.
+
+Each robot model has an independent observation notebook and display calibration.
+**Export calibration** downloads a versioned JSON profile containing the active
+display settings, recorded observations and measured lengths. The notebook and
+active settings are independent; observations do not certify that a particular
+fit has been applied. **Import calibration** validates the model and data and asks
+before replacing that model's display settings and notebook. It does not replace
+pose projects, change movement authorization, or send commands. Browser storage may
+be cleared, so export a backup.
+
 ## Poses and sequences
 
 Each robot model has its own pose library and sequence. A saved pose contains all six
@@ -110,8 +216,10 @@ raw target positions. A sequence references saved poses and specifies a duration
 milliseconds per step. Replacing a pose updates every step that references it.
 
 **Load targets** and **Copy feedback to targets** only change the draft. **Capture feedback**
-performs a new position read and saves it as a pose (xArm1S only). When physically armed,
-loading a pose or copying feedback disarms the session first.
+performs a new position read and saves it as a pose (xArm1S only). In full-range mode,
+loading a pose or copying feedback changes only the draft and preserves arming. In bench
+mode, loading or copying targets disarms the session first. A loaded pose still requires
+selecting the desired servos and explicitly sending the targets.
 
 Projects are saved to browser local storage by model. Export a JSON file to keep a backup
 or transfer a project to another browser. Import validates the schema, model, servo IDs,
@@ -125,23 +233,39 @@ The USB VID/PID are shared by xArm1S and LeArm. Select the model manually and ve
 device before arming. Start with read-only operations and disconnect any other application
 using the controller.
 
-Only supervised **xArm1S / WebHID** manual movement is enabled. This uses the existing
-SDK policy:
+Manual physical movement is enabled for **xArm1S / WebHID**. Studio starts
+disarmed. Choose a physical motion range before arming:
 
-- Explicit physical confirmation before capturing a six-servo baseline.
-- One servo per command, at most 20 raw units from the captured baseline and fresh
-  preflight feedback, with a duration of 1000–5000 ms.
-- Each move requires its own confirmation. Editing a target, duration, or selection
-  clears that confirmation.
-- The SDK reads back positions after the commanded duration plus its settling interval.
-  A mismatch outside tolerance, an envelope violation or a fault can disarm motion.
-- No automatic retries, no automatic movement from a slider, and no physical sequence
-  playback. LeArm and WebSerial physical movement are not enabled in this version.
+| Mode | Positions | Servos per command | Duration |
+| --- | --- | --- | --- |
+| Full nominal range (Studio default) | 0–1000 raw units | One to six | 1–65535 ms |
+| Bench test | ±20 raw units from arming baseline and fresh feedback | One | 1000–5000 ms |
 
-Support the robot, clear its working volume and keep immediate access to its physical
-power control. These software checks are experimental restrictions, not verified
-mechanical limits or safety-rated protections. Disarming does not stop an already
-transmitted command. See [robot safety](../../docs/protocol/safety.md).
+The full nominal range removes the initial bench-test envelope and step restriction;
+it does not establish collision-free or safe mechanical travel. The SDK's default
+policy remains bench test, so the existing API Workbench workflow is unchanged.
+
+1. Connect, verify the correct robot, and click **Arm movement**. This reads the
+   six positions and initializes the draft targets to them. It sends no movement.
+2. Select individual servos or **Select all**, enter targets, and set duration.
+   The default duration after physical arming is 2000 ms. Sliders and editing do
+   not send any motion. In full-range mode a saved pose can be loaded while armed.
+3. Click **Send selected targets**. Selected targets are encoded in one command.
+   The SDK reads positions before sending and again after duration + settling time.
+   All selected servo positions are checked against the 5-unit readback tolerance.
+4. To switch the range policy, disarm first. Disarming revokes future authorization
+   and can prevent a pending write; it does not stop any movement already transmitted.
+
+Physical arming and sending do not require additional confirmation checkboxes.
+The SDK still rejects invalid IDs, duplicates, out-of-range raw values, invalid
+durations, disarmed writes and unsupported transport/model combinations. A feedback
+mismatch or transport fault revokes arming; there is no automatic retry. Physical
+sequence playback, physical LeArm movement and physical WebSerial movement remain
+disabled pending verification.
+
+Use measured mechanical limits, clear the working volume, and keep physical power
+control accessible. Nominal raw ranges and readback checks are not safety-rated
+protections. See [robot safety](../../docs/protocol/safety.md).
 
 ## Tests
 
@@ -153,13 +277,14 @@ npm --prefix apps/studio test
 
 Tests cover project validation, model isolation, JSON round trips, sequencing and stopping,
 motion authorization, 3D joint transforms, camera projection, source isolation, calibration
-validation and persistence, simulator snapshot interpolation, rendering and browser-script
+validation and persistence, observation fitting and provenance, measured-length conversion,
+calibration profile import/export, simulator snapshot interpolation, rendering and browser-script
 event wiring using mock DOM, canvas and transport objects. Real browser layout,
 device permissions, and mechanical behavior require manual testing.
 
 ## Next development milestones
 
-- Physically verify the assumed servo-to-joint mapping, joint direction and measured geometry.
+- Collect physical observations with the calibration notebook to verify joint direction, angle scale and measured geometry.
 - Determine model-specific mechanical limits independently of display calibration.
 - Hardware verification of additional movement commands before enabling physical
   sequence playback.

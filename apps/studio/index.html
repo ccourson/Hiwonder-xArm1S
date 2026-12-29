@@ -16,7 +16,7 @@
     <nav aria-label="Project navigation">
       <a href="../api-workbench/">API Workbench</a>
       <a href="../../docs/protocol/README.md">Protocol</a>
-      <span id="version" class="version">v0.2.0</span>
+      <span id="version" class="version">v0.3.2</span>
     </nav>
   </header>
   <main>
@@ -43,6 +43,7 @@
           <button id="use-feedback" type="button" disabled>Copy feedback to targets</button>
           <button id="reset-targets" type="button">Reset targets</button>
         </div>
+        <div class="joint-columns" aria-hidden="true"><span>Servo / select</span><span>Actual</span><span>Target</span><span>Adjust target</span><span>Nominal</span></div>
         <div id="joints" class="joint-grid"></div>
         <div class="selection-tools">
           <span id="selection-count" class="subtle">1 servo selected</span>
@@ -55,18 +56,27 @@
             <span id="arm-state" class="state disconnected">Disarmed</span>
           </div>
           <p id="baseline-info" class="baseline"></p>
-          <label class="confirm" id="arm-confirm-wrap" hidden><input id="arm-confirm" type="checkbox"><span>I have selected the correct physical robot, checked support and clearance, and have immediate access to physical power control.</span></label>
+          <div id="motion-policy-wrap" hidden>
+            <label>Physical motion range<select id="motion-policy"><option value="full" selected>Full nominal range · multiple servos</option><option value="bench">Bench test · one servo, ±20 units</option></select></label>
+            <p class="subtle motion-warning">Full range is not a verified mechanical range. Check clearance and keep physical power control accessible. Disarm does not stop an active move.</p>
+          </div>
           <div class="motion-row">
             <label class="duration-label">Duration (ms)<input id="duration" type="number" min="1" max="65535" step="1" value="1000" required></label>
             <button id="arm" type="button" disabled>Arm movement</button>
             <button id="disarm" type="button" disabled>Disarm</button>
           </div>
-          <label class="confirm" id="send-confirm-wrap" hidden><input id="send-confirm" type="checkbox"><span>I have checked this individual target and the working area for this move.</span></label>
           <button id="send" class="primary send" type="button" disabled>Send selected targets</button>
           <p class="subtle" id="motion-result" aria-live="polite">Editing a target never moves a robot automatically.</p>
         </section>
       </section>
-      <section class="panel viewer-panel" aria-labelledby="viewer-title">
+      <div class="panel workspace-tools">
+        <nav class="workspace-tabs" aria-label="Workspace panels">
+          <button id="tab-viewer" type="button" aria-pressed="true" aria-controls="pane-viewer">3D view</button>
+          <button id="tab-calibration" type="button" aria-pressed="false" aria-controls="pane-calibration">Calibration</button>
+          <button id="tab-library" type="button" aria-pressed="false" aria-controls="pane-library">Poses &amp; sequences</button>
+          <button id="tab-diagnostics" type="button" aria-pressed="false" aria-controls="pane-diagnostics">Diagnostics <span id="diagnostic-badge" hidden></span></button>
+        </nav>
+        <section id="pane-viewer" class="tool-pane viewer-panel" aria-labelledby="viewer-title">
         <div class="panel-heading"><div><h2 id="viewer-title">3D pose viewer</h2><p class="subtle">Illustrative geometry · not a mechanical simulation</p></div></div>
         <div class="viewer-mode-row">
           <label>Display<select id="viewer-mode"><option value="target">Draft targets</option><option id="viewer-virtual-option" value="virtual" disabled>Virtual state</option><option id="viewer-feedback-option" value="feedback" disabled>Last position feedback</option><option id="viewer-compare-option" value="compare" disabled>Compare with targets</option></select></label>
@@ -88,6 +98,54 @@
         <p id="viewer-status" class="viewer-status">Draft targets · no command sent by editing</p>
         <p class="subtle viewer-help">Drag to orbit · Shift-drag to pan · Scroll to zoom</p>
         <div class="viewer-inspect"><select id="viewer-joint" aria-label="Inspect display joint"><option value="">Inspect joint…</option></select><p id="viewer-inspection" class="subtle">Select a joint to inspect it.</p></div>
+        </section>
+        <section id="pane-calibration" class="tool-pane calibration-panel" aria-labelledby="calibration-title" hidden>
+          <div class="panel-heading"><h2 id="calibration-title">Calibration</h2></div>
+        <details class="calibration guided-calibration" open>
+          <summary>Guided calibration</summary>
+          <p class="subtle">Record known or observed poses, fit a display mapping, and measure link geometry. This notebook cannot move the robot or establish safe mechanical limits.</p>
+          <div class="study-actions"><button class="small" id="study-import" type="button">Import calibration</button><button class="small" id="study-export" type="button">Export calibration</button></div>
+          <input id="study-file" type="file" accept=".json,application/json" hidden>
+          <div class="study-section">
+            <h3>Joint observations</h3>
+            <label class="study-field">Joint<select id="study-role"></select></label>
+            <p id="study-convention" class="subtle"></p>
+            <div class="study-inputs">
+              <label class="study-field">Raw position<input type="number" id="study-raw" step="1"></label>
+              <label class="study-field"><span id="study-value-label">Observed local angle (°)</span><input type="number" id="study-value" step="any"></label>
+            </div>
+            <button id="study-capture" type="button" class="small">Capture unavailable</button>
+            <p id="study-source" class="subtle">Raw source: manual entry</p>
+            <label class="study-field">Observation note (optional)<input type="text" id="study-note" maxlength="200" placeholder="e.g. protractor reading"></label>
+            <div class="button-pair"><button id="study-add" type="button">Add observation</button><button class="small" id="study-reference" type="button">Add confirmed neutral</button></div>
+            <p class="subtle">Device capture is an explicit position read only; LeArm hardware has no position feedback. Virtual capture samples the simulator without sending a packet. Record only already-observed positions; do not force joints or seek end stops.</p>
+            <div class="study-count-row"><p id="study-count" class="subtle">0 observations</p><label class="check-label"><input type="checkbox" id="study-show-all"> Show all joints</label></div>
+            <div id="study-samples" class="study-samples"></div>
+          </div>
+          <div class="study-section">
+            <h3>Fit display mapping</h3>
+            <label class="study-field">Use samples from<select id="study-fit-mode"><option value="observations">Manual, device and confirmed references</option><option value="practice">Virtual practice only</option></select></label>
+            <div class="study-fit">
+              <strong id="study-fit-title">No fit yet</strong>
+              <p id="study-fit-result"></p>
+              <p id="study-fit-note" class="subtle"></p>
+            </div>
+            <button id="study-apply-fit" class="primary" type="button" disabled>Apply fit to display</button>
+          </div>
+          <div class="study-section">
+            <h3>Measured link lengths</h3>
+            <p class="subtle">Record joint-center to joint-center measurements, in millimetres, with a common display scale. Base, motors, gripper and all other geometry remain schematic.</p>
+            <label class="study-field">Millimetres per display unit<input id="study-mm-scale" type="number" min="1" max="1000" step="any" value="100"></label>
+            <div class="study-lengths">
+              <label class="study-field">Shoulder → elbow (mm)<input id="study-upper" type="number" min="1" max="3000" step="any"></label>
+              <label class="study-field">Elbow → wrist pitch (mm)<input id="study-forearm" type="number" min="1" max="3000" step="any"></label>
+              <label class="study-field">Wrist pitch → roll (mm)<input id="study-wrist" type="number" min="1" max="3000" step="any"></label>
+            </div>
+            <button id="study-apply-lengths" type="button">Apply measured lengths</button>
+            <p class="subtle" id="study-length-summary"></p>
+          </div>
+          <p id="study-status" class="subtle study-status" role="status"></p>
+        </details>
         <details class="calibration">
           <summary>Display calibration</summary>
           <p class="subtle">The default joint mapping and upright xArm1S neutral pose are confirmed. Other angles, directions and link lengths remain illustrative. These settings never change robot commands or safety limits.</p>
@@ -98,7 +156,7 @@
           <p id="calibration-status" class="subtle" role="status"></p>
         </details>
       </section>
-      <div class="right-rail">
+      <div id="pane-library" class="tool-pane right-rail" hidden>
         <section class="panel pose-panel" aria-labelledby="poses-title">
           <div class="panel-heading"><div><h2 id="poses-title">Pose library</h2><p class="subtle" id="pose-count">0 saved poses</p></div><div class="compact-actions"><button id="import" class="small" type="button">Import</button><button id="export" class="small" type="button">Export</button></div></div>
           <input id="project-file" type="file" accept=".json,application/json" hidden>
@@ -115,12 +173,39 @@
         </section>
         <section class="panel sequence-panel" aria-labelledby="sequence-title">
           <div class="panel-heading"><div><h2 id="sequence-title">Motion sequence</h2><p id="sequence-count" class="subtle">0 steps</p></div><span class="mode-label">Virtual playback</span></div>
+          <p id="step-selected-pose" class="subtle">No pose selected.</p>
           <div class="step-add"><label>Step duration (ms)<input id="step-duration" type="number" min="1" max="65535" step="1" value="1000" required></label><button id="add-step" type="button" disabled>Add selected pose</button></div>
           <ol id="sequence-list" class="sequence-list"><li class="empty">Add a saved pose to begin.</li></ol>
           <div class="playback-bar"><span id="sequence-status" class="subtle" role="status">Ready</span><progress id="sequence-progress" max="1" value="0" aria-label="Sequence progress"></progress></div>
           <div class="button-pair"><button id="play" class="primary" type="button" disabled>Play sequence</button><button id="stop" type="button" disabled>Stop playback</button></div>
           <p class="subtle sequence-note">Sequences only run on virtual robots. Stop prevents future steps; an already-sent step is not cancelled.</p>
         </section>
+      </div>
+      <section id="pane-diagnostics" class="tool-pane diagnostic-panel" aria-labelledby="diagnostic-title" hidden>
+        <div class="panel-heading">
+          <div><h2 id="diagnostic-title">Communication diagnostics</h2><p class="subtle" id="diagnostic-count">No entries yet.</p></div>
+          <div class="compact-actions">
+            <button class="small" id="diagnostic-export" type="button" disabled>Export JSON</button>
+            <button class="small" id="diagnostic-clear" type="button" disabled>Clear</button>
+          </div>
+        </div>
+        <p class="subtle">Recording automatically. HID reports include all bytes, before validation. TX is an attempt, not acknowledgement. Starts fresh on reload.</p>
+        <div class="diagnostic-note-row">
+          <input id="diagnostic-note" type="text" maxlength="300" aria-label="Observation note" placeholder="e.g. Two beeps at gripper contact">
+          <button class="small" id="diagnostic-mark" type="button">Add note</button>
+        </div>
+        <div class="diagnostic-filter-row">
+          <label>Show <select id="diagnostic-filter"><option value="all">All events</option><option value="report">Raw HID reports</option><option value="logical">Logical packets and validation</option><option value="errors">Errors</option><option value="notes">Notes</option><option value="fault">Last fault window</option></select></label>
+          <button class="small" id="diagnostic-latest" type="button">Follow latest</button>
+        </div>
+        <div id="diagnostic-list" class="diagnostic-list" aria-label="Recent trace entries"><p class="empty">Connect or add an observation note to begin.</p></div>
+        <div class="diagnostic-inspector">
+          <h3>Selected event</h3>
+          <p id="diagnostic-detail" class="subtle">Select an event to inspect it.</p>
+          <pre id="diagnostic-bytes" class="diagnostic-bytes" hidden></pre>
+          <pre id="diagnostic-fields" class="diagnostic-fields" hidden></pre>
+        </div>
+      </section>
       </div>
     </div>
     <footer><span>JavaScript SDK <span id="sdk-version"></span> · Local browser projects · MIT</span><a href="../../docs/protocol/safety.md">Robot safety</a></footer>
